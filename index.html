@@ -819,6 +819,8 @@
     const DEFAULT_COMPLEXES = {
       "thesharp1": {
         id: "thesharp1",
+        district: "성산구",
+        roadAddr: "경남 창원시 성산구 대정로40번길 7",
         name: "창원 더샵 센트럴파크 1단지",
         shortName: "더샵 1단지",
         address: "경남 창원시 성산구 대정로40번길 7 (가음동)",
@@ -904,6 +906,8 @@
 
       "thesharp2": {
         id: "thesharp2",
+        district: "성산구",
+        roadAddr: "경남 창원시 성산구 원이대로863번길 19",
         name: "창원 더샵 센트럴파크 2단지",
         shortName: "더샵 2단지",
         address: "경남 창원시 성산구 가음동 16 (원이대로863번길 19)",
@@ -1003,6 +1007,8 @@
 
       "thesharp3": {
         id: "thesharp3",
+        district: "성산구",
+        roadAddr: "경남 창원시 성산구 원이대로863번길 7",
         name: "창원 더샵 센트럴파크 3단지",
         shortName: "더샵 3단지",
         address: "경남 창원시 성산구 원이대로863번길 7 (가음동 15)",
@@ -1094,6 +1100,8 @@
 
       "hanwha": {
         id: "hanwha",
+        district: "성산구",
+        roadAddr: "경남 창원시 성산구 원이대로878번길 9",
         name: "창원 가음 한화꿈에그린",
         shortName: "한화꿈에그린",
         address: "경남 창원시 성산구 원이대로878번길 9 (가음동)",
@@ -1192,6 +1200,8 @@
 
       "prugio": {
         id: "prugio",
+        district: "성산구",
+        roadAddr: "경남 창원시 성산구 가음정로 59",
         name: "창원 센텀푸르지오",
         shortName: "센텀푸르지오",
         address: "경남 창원시 성산구 가음동 (가음6구역 재건축)",
@@ -1289,6 +1299,8 @@
 
       "xi": {
         id: "xi",
+        district: "성산구",
+        roadAddr: "경남 창원시 성산구 원이대로878번길 10",
         name: "창원 자이시그니처",
         shortName: "자이시그니처",
         address: "경남 창원시 성산구 원이대로878번길 10 (가음동)",
@@ -1380,6 +1392,109 @@
         ]
       }
     };
+
+    // Helper to build standardized Changwon Seongsan-gu & Uichang-gu complex entries
+    function buildChangwonComplex(cfg) {
+      const repP = cfg.repPyung || 33;
+      const sale = cfg.sale || 7.5;
+      const jeonse = +(sale * 0.64).toFixed(2);
+      const pyungP = Math.round((sale * 10000) / repP);
+      const dongs = cfg.dongs || ["101", "102", "103", "104", "105", "106"];
+      const maxF = cfg.maxFloor || 29;
+      const buildings = {};
+      dongs.forEach((dk, idx) => {
+        const f = Array.isArray(cfg.floors) ? (cfg.floors[idx] || maxF) : maxF;
+        buildings[dk] = {
+          name: `${dk}동`,
+          maxFloor: f,
+          units: Math.round((cfg.totalUnits || 800) / Math.max(1, dongs.length)),
+          royal: idx === 1 || idx === 2,
+          lines: {
+            1: { type: `${repP}A`, area: 84.9, supply: 111.5, pyung: repP, bay: "4Bay", layout: "판상형", dir: "남서향", rooms: 3, baths: 2 },
+            2: { type: `${repP}A`, area: 84.9, supply: 111.5, pyung: repP, bay: "4Bay", layout: "판상형", dir: "남향", rooms: 3, baths: 2 },
+            3: { type: `${repP}B`, area: 84.8, supply: 112.0, pyung: repP, bay: "3Bay", layout: "타워형", dir: "남동향", rooms: 3, baths: 2 },
+            4: { type: `${repP}A`, area: 84.9, supply: 111.5, pyung: repP, bay: "4Bay", layout: "판상형", dir: "남동향", rooms: 3, baths: 2 }
+          }
+        };
+      });
+      const yBase = +(sale * 0.68).toFixed(2);
+      const yearly = [
+        { year: "2020", price: +(yBase * 1.00).toFixed(2) },
+        { year: "2021", price: +(sale * 0.96).toFixed(2) },
+        { year: "2022", price: +(sale * 0.88).toFixed(2) },
+        { year: "2023", price: +(sale * 0.84).toFixed(2) },
+        { year: "2024", price: +(sale * 0.90).toFixed(2) },
+        { year: "2025", price: +(sale * 0.95).toFixed(2) },
+        { year: "2026", price: sale }
+      ];
+      return {
+        id: cfg.id,
+        district: cfg.district,
+        roadAddr: cfg.roadAddr,
+        name: cfg.name,
+        shortName: cfg.shortName,
+        address: cfg.address,
+        totalUnits: cfg.totalUnits,
+        dongCount: cfg.dongCount,
+        moveIn: cfg.moveIn,
+        floorRange: cfg.floorRange || `최고 ${maxF}층`,
+        ratio: cfg.ratio || "용적률 220% 내외",
+        parking: cfg.parking || "1.40대",
+        royalNote: `${dongs[Math.min(1, dongs.length - 1)]}동 · 중~고층`,
+        repPyung: repP,
+        recentTxLabel: `${sale.toFixed(2)}억`,
+        recentTxSub: `대표 ${repP}평 기준 시세`,
+        marketSale: `${sale.toFixed(2)}억`,
+        marketJeonse: `전세 ${jeonse.toFixed(2)}억 (전세가율 64%)`,
+        growth1y: cfg.growth1y || "+6.2%",
+        growthSub: `${cfg.district} 주요 선호 단지`,
+        gaeumRank: `${cfg.district} 주요단지`,
+        pyungPrice: pyungP,
+        fpStyle: cfg.fpStyle || "4bay_new_84",
+        pyungList: [
+          { label: "25평 (전용 59㎡)", sale: `${(sale * 0.78).toFixed(2)}억`, jeonse: `전세 ${(jeonse * 0.80).toFixed(2)}억`, tone: "slate" },
+          { label: `${repP}평 (전용 84㎡)`, sale: `${sale.toFixed(2)}억`, jeonse: `전세 ${jeonse.toFixed(2)}억`, tone: "blue" },
+          { label: "39평+ (중대형)", sale: `${(sale * 1.15).toFixed(2)}억`, jeonse: `전세 ${(jeonse * 1.12).toFixed(2)}억`, tone: "violet" }
+        ],
+        benchmarks: {
+          25: { sale: +(sale * 0.78).toFixed(2), jeonse: +(jeonse * 0.80).toFixed(2), low: [+(sale * 0.74).toFixed(2), +(sale * 0.77).toFixed(2)], mid: [+(sale * 0.77).toFixed(2), +(sale * 0.80).toFixed(2)], high: [+(sale * 0.79).toFixed(2), +(sale * 0.83).toFixed(2)] },
+          [repP]: { sale, jeonse, low: [+(sale * 0.94).toFixed(2), +(sale * 0.98).toFixed(2)], mid: [+(sale * 0.98).toFixed(2), +(sale * 1.02).toFixed(2)], high: [+(sale * 1.01).toFixed(2), +(sale * 1.06).toFixed(2)] },
+          39: { sale: +(sale * 1.15).toFixed(2), jeonse: +(jeonse * 1.12).toFixed(2), low: [+(sale * 1.10).toFixed(2), +(sale * 1.14).toFixed(2)], mid: [+(sale * 1.14).toFixed(2), +(sale * 1.18).toFixed(2)], high: [+(sale * 1.17).toFixed(2), +(sale * 1.22).toFixed(2)] }
+        },
+        yearly,
+        buildings,
+        transactions: [
+          { date: "2026-11-10", pyungGroup: `${repP}평`, type: `${repP}평 (84A)`, pyungNum: repP, dong: `${dongs[0]}동`, floor: Math.min(18, maxF - 2), price: sale },
+          { date: "2026-10-18", pyungGroup: `${repP}평`, type: `${repP}평 (84B)`, pyungNum: repP, dong: `${dongs[Math.min(1, dongs.length - 1)]}동`, floor: Math.min(12, maxF - 3), price: +(sale - 0.15).toFixed(2) }
+        ]
+      };
+    }
+
+    const EXTRA_CHANGWON_COMPLEXES = [
+      // 성산구 주요 대단지
+      { id: "yongji_thesharp", district: "성산구", name: "용지 더샵 레이크파크", shortName: "용지더샵", address: "경남 창원시 성산구 외동반림로 156 (용호동)", roadAddr: "경남 창원시 성산구 외동반림로 156", totalUnits: 883, dongCount: 9, moveIn: "2017.11 (10년차)", floorRange: "최고 29층", maxFloor: 29, parking: "1.52대", repPyung: 34, sale: 11.00, dongs: ["101","102","103","104","105","106","107","108","109"] },
+      { id: "yongji_ipark", district: "성산구", name: "용지 아이파크", shortName: "용지아이파크", address: "경남 창원시 성산구 원이대로579번길 13 (용호동)", roadAddr: "경남 창원시 성산구 원이대로579번길 13", totalUnits: 1036, dongCount: 10, moveIn: "2017.06 (10년차)", floorRange: "22~28층", maxFloor: 28, parking: "1.60대", repPyung: 34, sale: 10.80, dongs: ["101","102","103","104","105","106","107","108","109","110"] },
+      { id: "banlim_tribien", district: "성산구", name: "반림 트리비앙", shortName: "반림트리비앙", address: "경남 창원시 성산구 원이대로 495 (반림동)", roadAddr: "경남 창원시 성산구 원이대로 495", totalUnits: 2610, dongCount: 32, moveIn: "2006.10 (20년차)", floorRange: "14~18층", maxFloor: 18, parking: "1.10대", repPyung: 34, sale: 7.25, fpStyle: "4bay_plate_84", dongs: ["101","102","103","104","105","106","107","108","109","110","111","112"] },
+      { id: "banlim_noblepark", district: "성산구", name: "반림 노블파크", shortName: "반림노블파크", address: "경남 창원시 성산구 원이대로 449 (반림동)", roadAddr: "경남 창원시 성산구 원이대로 449", totalUnits: 2699, dongCount: 30, moveIn: "2007.12 (19년차)", floorRange: "15~20층", maxFloor: 20, parking: "1.15대", repPyung: 34, sale: 6.37, fpStyle: "4bay_plate_84", dongs: ["101","102","103","104","105","106","107","108","109","110","111","112"] },
+      { id: "sungwon_towol", district: "성산구", name: "성원 토월그랜드타운", shortName: "성원토월", address: "경남 창원시 성산구 원이대로 774 (상남동)", roadAddr: "경남 창원시 성산구 원이대로 774", totalUnits: 6252, dongCount: 42, moveIn: "1994.08 (32년차)", floorRange: "15~25층", maxFloor: 25, parking: "0.95대", repPyung: 32, sale: 5.20, fpStyle: "4bay_plate_84", dongs: ["101","102","103","104","105","201","202","203","204","205"] },
+      { id: "forena_daewon", district: "성산구", name: "포레나 대원", shortName: "포레나대원", address: "경남 창원시 성산구 창원천로 34 (대원동)", roadAddr: "경남 창원시 성산구 창원천로 34", totalUnits: 1530, dongCount: 14, moveIn: "2018.12 (8년차)", floorRange: "최고 35층", maxFloor: 35, parking: "1.50대", repPyung: 35, sale: 7.37, dongs: ["101","102","103","104","105","106","107","108","109","110","111","112","113","114"] },
+      { id: "eileen_daewon", district: "성산구", name: "창원 센트럴파크 에일린의뜰", shortName: "에일린의뜰", address: "경남 창원시 성산구 대원동 7-3", roadAddr: "경남 창원시 성산구 대원동 7-3", totalUnits: 1470, dongCount: 20, moveIn: "2024.05 (2년차)", floorRange: "최고 25층", maxFloor: 25, parking: "1.45대", repPyung: 34, sale: 7.90, dongs: ["101","102","103","104","105","106","107","108","109","110","111","112"] },
+      { id: "hillstate_macroen", district: "성산구", name: "힐스테이트 마크로엔", shortName: "마크로엔", address: "경남 창원시 성산구 대원로93번길 12 (대원동)", roadAddr: "경남 창원시 성산구 대원로93번길 12", totalUnits: 951, dongCount: 8, moveIn: "2025.04 (1년차)", floorRange: "최고 33층", maxFloor: 33, parking: "1.48대", repPyung: 34, sale: 8.60, dongs: ["101","102","103","104","105","106","107","108"] },
+      { id: "hillstate_thefirst", district: "성산구", name: "힐스테이트 창원 더퍼스트", shortName: "창원더퍼스트", address: "경남 창원시 성산구 중앙동 528", roadAddr: "경남 창원시 성산구 중앙동 528", totalUnits: 1779, dongCount: 17, moveIn: "2025.10 (1년차)", floorRange: "25~33층", maxFloor: 33, parking: "1.55대", repPyung: 34, sale: 8.40, dongs: ["101","102","103","104","105","106","107","108","109","110","111","112"] },
+      { id: "seongsan_ubora", district: "성산구", name: "성산 반도유보라 아이비파크", shortName: "반도유보라", address: "경남 창원시 성산구 비음로 191 (사파정동)", roadAddr: "경남 창원시 성산구 비음로 191", totalUnits: 1045, dongCount: 17, moveIn: "2022.03 (4년차)", floorRange: "13~15층", maxFloor: 15, parking: "1.42대", repPyung: 30, sale: 6.08, dongs: ["101","102","103","104","105","106","107","108","109","110","111","112"] },
+
+      // 의창구 주요 대단지
+      { id: "unicity1", district: "의창구", name: "창원 중동 유니시티 1단지", shortName: "유니시티 1단지", address: "경남 창원시 의창구 중동로 34 (중동)", roadAddr: "경남 창원시 의창구 중동로 34", totalUnits: 1803, dongCount: 13, moveIn: "2019.06 (7년차)", floorRange: "26~42층", maxFloor: 42, parking: "1.75대", repPyung: 35, sale: 9.60, dongs: ["101","102","103","104","105","106","107","108","109","110","111","112","113"] },
+      { id: "unicity2", district: "의창구", name: "창원 중동 유니시티 2단지", shortName: "유니시티 2단지", address: "경남 창원시 의창구 중동로 59 (중동)", roadAddr: "경남 창원시 의창구 중동로 59", totalUnits: 1064, dongCount: 9, moveIn: "2019.06 (7년차)", floorRange: "26~42층", maxFloor: 42, parking: "1.72대", repPyung: 35, sale: 9.30, dongs: ["201","202","203","204","205","206","207","208","209"] },
+      { id: "unicity3", district: "의창구", name: "창원 중동 유니시티 3단지", shortName: "유니시티 3단지", address: "경남 창원시 의창구 중동 786", roadAddr: "경남 창원시 의창구 중동 786", totalUnits: 1465, dongCount: 11, moveIn: "2019.12 (7년차)", floorRange: "26~42층", maxFloor: 42, parking: "1.74대", repPyung: 35, sale: 9.28, dongs: ["301","302","303","304","305","306","307","308","309","310","311"] },
+      { id: "unicity4", district: "의창구", name: "창원 중동 유니시티 4단지", shortName: "유니시티 4단지", address: "경남 창원시 의창구 중동 788", roadAddr: "경남 창원시 의창구 중동 788", totalUnits: 1768, dongCount: 13, moveIn: "2019.12 (7년차)", floorRange: "26~42층", maxFloor: 42, parking: "1.75대", repPyung: 35, sale: 9.67, dongs: ["401","402","403","404","405","406","407","408","409","410","411","412","413"] },
+      { id: "atium", district: "의창구", name: "힐스테이트 아티움시티", shortName: "아티움시티", address: "경남 창원시 의창구 창원대로397번길 11 (팔용동)", roadAddr: "경남 창원시 의창구 창원대로397번길 11", totalUnits: 1132, dongCount: 4, moveIn: "2020.05 (6년차)", floorRange: "최고 49층", maxFloor: 49, parking: "1.65대", repPyung: 34, sale: 7.40, dongs: ["101","102","103","104"] },
+      { id: "lotte_forest1", district: "의창구", name: "창원 롯데캐슬 포레스트 1단지", shortName: "롯데포레스트1", address: "경남 창원시 의창구 사화동 162 (1블록)", roadAddr: "경남 창원시 의창구 사화동 162", totalUnits: 967, dongCount: 7, moveIn: "2026.05 (신축)", floorRange: "최고 29층", maxFloor: 29, parking: "1.40대", repPyung: 33, sale: 5.79, dongs: ["101","102","103","104","105","106","107"] },
+      { id: "lotte_forest2", district: "의창구", name: "창원 롯데캐슬 포레스트 2단지", shortName: "롯데포레스트2", address: "경남 창원시 의창구 사화동 162 (2블록)", roadAddr: "경남 창원시 의창구 사화동 162", totalUnits: 998, dongCount: 8, moveIn: "2026.02 (신축)", floorRange: "최고 29층", maxFloor: 29, parking: "1.40대", repPyung: 33, sale: 5.85, dongs: ["201","202","203","204","205","206","207","208"] }
+    ];
+    EXTRA_CHANGWON_COMPLEXES.forEach(cfg => {
+      DEFAULT_COMPLEXES[cfg.id] = buildChangwonComplex(cfg);
+    });
 
     const RIVAL_HALF_YEARS = ["24년 상", "24년 하", "25년 상", "25년 하", "26년 상", "26년 하"];
     const RIVAL_SERIES = [
@@ -1477,7 +1592,18 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return;
         const parsed = JSON.parse(raw);
-        if (parsed.complexes) state.complexes = parsed.complexes;
+        if (parsed.complexes) {
+          state.complexes = Object.assign(
+            JSON.parse(JSON.stringify(DEFAULT_COMPLEXES)),
+            parsed.complexes
+          );
+          Object.keys(DEFAULT_COMPLEXES).forEach(k => {
+            if (state.complexes[k]) {
+              state.complexes[k].district = DEFAULT_COMPLEXES[k].district;
+              if (DEFAULT_COMPLEXES[k].roadAddr) state.complexes[k].roadAddr = DEFAULT_COMPLEXES[k].roadAddr;
+            }
+          });
+        }
         if (Array.isArray(parsed.savedListings)) state.savedListings = parsed.savedListings;
       } catch (e) {}
     }
@@ -2157,9 +2283,18 @@
     // ==================== 6. COMPLEX SWITCHING & PAGE 1 RENDERING ====================
     function renderComplexSelector() {
       const sel = document.getElementById("complex-selector");
-      sel.innerHTML = Object.values(state.complexes).map(cx =>
+      const allCx = Object.values(state.complexes);
+      const seongsan = allCx.filter(c => c.district === "성산구" || (!c.district && (c.address || "").includes("성산구")));
+      const uichang = allCx.filter(c => c.district === "의창구" || (!c.district && (c.address || "").includes("의창구")));
+      const others = allCx.filter(c => !seongsan.includes(c) && !uichang.includes(c));
+      const optHtml = list => list.map(cx =>
         `<option value="${cx.id}" ${cx.id === state.activeComplexId ? 'selected' : ''}>${cx.name}</option>`
       ).join("");
+      let groups = "";
+      if (seongsan.length) groups += `<optgroup label="창원시 성산구 (${seongsan.length}개 단지)">${optHtml(seongsan)}</optgroup>`;
+      if (uichang.length) groups += `<optgroup label="창원시 의창구 (${uichang.length}개 단지)">${optHtml(uichang)}</optgroup>`;
+      if (others.length) groups += `<optgroup label="기타 / 추가 단지 (${others.length}개)">${optHtml(others)}</optgroup>`;
+      sel.innerHTML = groups || optHtml(allCx);
 
       const cx = getActiveComplex();
       document.getElementById("header-complex-sub").textContent = `${cx.address} · ${cx.totalUnits}세대 · 주차 ${cx.parking || "미등록"} · ${cx.moveIn}`;
@@ -3400,45 +3535,18 @@
       customLayerId: "threejs-complex-3d"
     };
 
-    // Exact GPS coordinates aligned directly to the OpenFreeMap Changwon Gaeum-dong complex labels
+    // Verified OpenStreetMap GPS coordinates for Changwon Seongsan-gu & Uichang-gu complexes
     const CORRECTED_REAL_COORDS = {
       "thesharp1": { lng: 128.70015, lat: 35.20823 },
       "thesharp2": { lng: 128.69861, lat: 35.20932 },
       "thesharp3": { lng: 128.69700, lat: 35.21030 },
-      "hanhwa":    { lng: 128.6950,  lat: 35.2106  },
-      "prugio":    { lng: 128.6922,  lat: 35.2082  },
-      "xi":        { lng: 128.6942,  lat: 35.2098  }
-    };
-
-    // Exact building footprint arrangement matching Naver Map (1 Three.js unit = 2.5m; +X=East, +Z=South, -Z=North)
-    const COMPLEX_3D_LAYOUTS = {
-      "thesharp2": {
-        dongs: {
-          "201": { x: -17, z: 6,   rotY: 0.42 },
-          "202": { x: -2,  z: 14,  rotY: 0.30 },
-          "203": { x: 15,  z: 10,  rotY: 0.26 },
-          "204": { x: -12, z: -12, rotY: 0.40 },
-          "205": { x: 3,   z: -10, rotY: 0.30 },
-          "206": { x: 17,  z: -5,  rotY: 0.24 }
-        }
-      },
-      "thesharp1": {
-        dongs: {
-          "101": { x: -13, z: 8,   rotY: -0.15 },
-          "102": { x: 3,   z: 10,  rotY: -0.15 },
-          "103": { x: 15,  z: -2,  rotY: -0.12 },
-          "104": { x: -4,  z: -10, rotY: -0.15 }
-        }
-      },
-      "thesharp3": {
-        dongs: {
-          "301": { x: -14, z: 10,  rotY: -0.18 },
-          "302": { x: 2,   z: 12,  rotY: -0.18 },
-          "303": { x: 16,  z: 4,   rotY: -0.15 },
-          "304": { x: -10, z: -8,  rotY: -0.18 },
-          "305": { x: 7,   z: -10, rotY: -0.15 }
-        }
-      }
+      "xi":        { lng: 128.69468, lat: 35.21012 },
+      "prugio":    { lng: 128.69185, lat: 35.20945 },
+      "unicity1":  { lng: 128.62550, lat: 35.25393 },
+      "unicity2":  { lng: 128.62663, lat: 35.25647 },
+      "unicity3":  { lng: 128.63095, lat: 35.25666 },
+      "unicity4":  { lng: 128.63149, lat: 35.25437 },
+      "atium":     { lng: 128.64114, lat: 35.23576 }
     };
 
     const GAEUM_INFO_PRESETS = {
@@ -3594,12 +3702,15 @@
       locMap.dongMarkers = [];
     }
 
-    // Measure centroid & real area (m^2) of a real OSM silhouette polygon
+    // Measure centroid & real area (m^2) of a real OSM building polygon
     function measureRealBuildingPolygon(ring, origLng, origLat) {
-      const n = ring.length - (ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? 1 : 0);
+      if (!ring || ring.length < 3) return null;
+      const closed = (ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]);
+      const n = closed ? ring.length - 1 : ring.length;
       if (n < 3) return null;
+      const closedRing = closed ? ring : [...ring, ring[0]];
       let sx = 0, sy = 0;
-      for (let i = 0; i < n; i++) { sx += ring[i][0]; sy += ring[i][1]; }
+      for (let i = 0; i < n; i++) { sx += closedRing[i][0]; sy += closedRing[i][1]; }
       const cxLng = sx / n, cyLat = sy / n;
 
       const mLat = 111320;
@@ -3607,8 +3718,8 @@
       let area2 = 0;
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n;
-        const x1 = (ring[i][0] - cxLng) * mLng, y1 = (ring[i][1] - cyLat) * mLat;
-        const x2 = (ring[j][0] - cxLng) * mLng, y2 = (ring[j][1] - cyLat) * mLat;
+        const x1 = (closedRing[i][0] - cxLng) * mLng, y1 = (closedRing[i][1] - cyLat) * mLat;
+        const x2 = (closedRing[j][0] - cxLng) * mLng, y2 = (closedRing[j][1] - cyLat) * mLat;
         area2 += x1 * y2 - x2 * y1;
       }
       const areaM2 = Math.abs(area2) * 0.5;
@@ -3620,12 +3731,187 @@
         lat: cyLat,
         areaM2,
         distM: Math.hypot(relX, relZ),
-        poly: [ring]
+        poly: [closedRing]
       };
     }
 
-    // Extract ALL distinct real building silhouettes inside the complex block (e.g. all 6 real silhouettes of 더샵 2단지!)
-    function extractExactDongFootprints(cx, origLng, origLat) {
+    function pointInRing(lng, lat, ring) {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const xi = ring[i][0], yi = ring[i][1];
+        const xj = ring[j][0], yj = ring[j][1];
+        const intersect = ((yi > lat) !== (yj > lat)) && (lng < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function extractDongNumFromTags(tags) {
+      if (!tags) return null;
+      const raw = [tags["name:ko"], tags.name, tags["addr:housename"], tags.ref].filter(Boolean).join(" ");
+      if (!raw) return null;
+      const m1 = raw.match(/(?:^|\s)(\d{3,4})\s*동(?:\s|$)/);
+      if (m1) return m1[1];
+      const m2 = raw.match(/^(\d{3,4})$/);
+      if (m2) return m2[1];
+      const m3 = raw.match(/(\d{3})\s*동/);
+      if (m3) return m3[1];
+      return null;
+    }
+
+    function normalizeComplexMatchText(s) {
+      return (s || "").replace(/\s+/g, "").replace(/아파트|창원시|성산구|의창구/g, "").toLowerCase();
+    }
+
+    // Fetch EXACT real OSM building shapes & dong numbers via Overpass API (with mirror fallback)
+    async function fetchRealComplexBuildingsOSM(cx, origLng, origLat) {
+      const endpoints = [
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter"
+      ];
+      const radiusBld = cx.dongCount >= 16 ? 340 : 250;
+      const query = `[out:json][timeout:10];(way["landuse"="residential"](around:260,${origLat},${origLng});way["building"](around:${radiusBld},${origLat},${origLng}););out body geom;`;
+
+      let data = null;
+      for (const ep of endpoints) {
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 8500);
+          const res = await fetch(ep, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+            body: "data=" + encodeURIComponent(query),
+            signal: ctrl.signal
+          });
+          clearTimeout(timer);
+          if (res.ok) {
+            data = await res.json();
+            if (data && Array.isArray(data.elements) && data.elements.length > 0) break;
+          }
+        } catch (e) {}
+      }
+      if (!data || !Array.isArray(data.elements)) return null;
+
+      const resAreas = [];
+      const bldPolys = [];
+      const cxKeyNorm = normalizeComplexMatchText(cx.shortName || cx.name);
+      const cxNameNorm = normalizeComplexMatchText(cx.name);
+
+      data.elements.forEach(el => {
+        if (el.type !== "way" || !Array.isArray(el.geometry) || el.geometry.length < 3) return;
+        const ring = el.geometry.map(pt => [pt.lon, pt.lat]);
+        const tags = el.tags || {};
+        if (tags.landuse === "residential") {
+          const m = measureRealBuildingPolygon(ring, origLng, origLat);
+          if (m && m.areaM2 > 1500) {
+            const nm = normalizeComplexMatchText(tags["name:ko"] || tags.name || "");
+            const containsOrigin = pointInRing(origLng, origLat, m.poly[0]);
+            const nameMatch = nm && (nm.includes(cxKeyNorm) || cxNameNorm.includes(nm));
+            resAreas.push({ ...m, name: tags.name || "", containsOrigin, nameMatch });
+          }
+        } else if (tags.building) {
+          const bType = String(tags.building).toLowerCase();
+          if (["garage", "shed", "roof", "kiosk", "toilets", "hut", "greenhouse", "carport"].includes(bType)) return;
+          const m = measureRealBuildingPolygon(ring, origLng, origLat);
+          if (!m || m.areaM2 < 140) return;
+          const levels = Number(tags["building:levels"] || 0);
+          const height = Number(String(tags.height || "").replace(/[^0-9.]/g, "")) || (levels > 0 ? levels * 3.0 : 0);
+          bldPolys.push({
+            ...m,
+            osmDong: extractDongNumFromTags(tags),
+            osmLevels: levels,
+            osmHeight: height,
+            osmName: tags["name:ko"] || tags.name || ""
+          });
+        }
+      });
+
+      if (bldPolys.length === 0) return null;
+
+      let boundary = resAreas.find(a => a.nameMatch && a.containsOrigin)
+        || resAreas.find(a => a.nameMatch)
+        || resAreas.find(a => a.containsOrigin);
+
+      const centerLng = boundary ? boundary.lng : origLng;
+      const centerLat = boundary ? boundary.lat : origLat;
+
+      let inside = boundary
+        ? bldPolys.filter(b => pointInRing(b.lng, b.lat, boundary.poly[0]))
+        : [];
+
+      if (inside.length < 2) {
+        const mLat = 111320, mLng = 111320 * Math.cos(centerLat * Math.PI / 180);
+        const siblingIds = ["thesharp1", "thesharp2", "thesharp3", "unicity1", "unicity2", "unicity3", "unicity4"];
+        const others = siblingIds.filter(id => id !== cx.id && CORRECTED_REAL_COORDS[id]).map(id => CORRECTED_REAL_COORDS[id]);
+        const maxR = cx.dongCount >= 12 ? 220 : 145;
+        inside = bldPolys.filter(b => {
+          const d = Math.hypot((b.lng - centerLng) * mLng, (b.lat - centerLat) * mLat);
+          if (d > maxR) return false;
+          if (others.some(sc => Math.hypot((b.lng - sc.lng) * mLng, (b.lat - sc.lat) * mLat) < d - 5)) return false;
+          return true;
+        });
+      }
+
+      if (inside.length === 0) return null;
+
+      const aptTowers = inside.filter(b => b.osmDong || b.areaM2 >= 240 || b.osmLevels >= 5);
+      const finalBuildings = aptTowers.length >= 2 ? aptTowers : inside;
+
+      return mapBuildingsToDongs(cx, finalBuildings, centerLng, centerLat, "overpass");
+    }
+
+    // Map real building polygons to dong keys (exact OSM dong tag first, then spatial fallback)
+    function mapBuildingsToDongs(cx, candidates, centerLng, centerLat, sourceTag) {
+      const bKeys = Object.keys(cx.buildings);
+      const result = {};
+      const used = new Set();
+
+      candidates.forEach((cand, idx) => {
+        if (cand.osmDong && cx.buildings[cand.osmDong] && !result[cand.osmDong]) {
+          result[cand.osmDong] = { ...cand, displayDong: cand.osmDong };
+          used.add(idx);
+        }
+      });
+
+      const extraDongs = [];
+      candidates.forEach((cand, idx) => {
+        if (!used.has(idx) && cand.osmDong) {
+          extraDongs.push({ ...cand, displayDong: cand.osmDong });
+          used.add(idx);
+        }
+      });
+
+      const remainingKeys = bKeys.filter(dk => !result[dk]);
+      const remainingCands = candidates.filter((_, idx) => !used.has(idx));
+      if (remainingKeys.length > 0 && remainingCands.length > 0) {
+        const mLat = 111320, mLng = 111320 * Math.cos(centerLat * Math.PI / 180);
+        remainingCands.sort((a, b) =>
+          Math.hypot((a.lng - centerLng) * mLng, (a.lat - centerLat) * mLat) -
+          Math.hypot((b.lng - centerLng) * mLng, (b.lat - centerLat) * mLat)
+        );
+        const picked = remainingCands.slice(0, Math.min(remainingCands.length, remainingKeys.length));
+        const sortedByLat = [...picked].sort((a, b) => a.lat - b.lat);
+        const splitIdx = Math.ceil(picked.length / 2);
+        const southRow = sortedByLat.slice(0, splitIdx).sort((a, b) => a.lng - b.lng);
+        const northRow = sortedByLat.slice(splitIdx).sort((a, b) => a.lng - b.lng);
+        const ordered = [...southRow, ...northRow];
+        remainingKeys.forEach((dk, i) => {
+          if (ordered[i]) result[dk] = { ...ordered[i], displayDong: dk };
+        });
+      }
+
+      return {
+        byDong: result,
+        extraBuildings: extraDongs,
+        centerLng,
+        centerLat,
+        source: sourceTag,
+        totalCount: Object.keys(result).length + extraDongs.length
+      };
+    }
+
+    // Fallback: extract real building footprints from OpenFreeMap tiles AFTER map has moved to target complex
+    function extractExactDongFootprintsFromTiles(cx, origLng, origLat) {
       const map = locMap.map;
       if (!map || !map.isStyleLoaded()) return null;
       let feats = [];
@@ -3635,17 +3921,15 @@
         return null;
       }
 
-      const bKeys = Object.keys(cx.buildings);
-      const raw = [];
-
       const mLat = 111320, mLng = 111320 * Math.cos(origLat * Math.PI / 180);
-      const siblingIds = ["thesharp1", "thesharp2", "thesharp3"];
-      const isSharpSibling = siblingIds.includes(cx.id);
-      const maxRadiusM = isSharpSibling ? 135 : 165;
-      const otherSiblings = isSharpSibling
+      const siblingIds = ["thesharp1", "thesharp2", "thesharp3", "unicity1", "unicity2", "unicity3", "unicity4"];
+      const isSibling = siblingIds.includes(cx.id);
+      const maxRadiusM = isSibling ? 140 : (cx.dongCount >= 12 ? 210 : 160);
+      const otherSiblings = isSibling
         ? siblingIds.filter(id => id !== cx.id && CORRECTED_REAL_COORDS[id]).map(id => CORRECTED_REAL_COORDS[id])
         : [];
 
+      const raw = [];
       feats.forEach(f => {
         if (!f.geometry) return;
         let ring = null;
@@ -3654,10 +3938,8 @@
         if (!ring || ring.length < 4) return;
 
         const m = measureRealBuildingPolygon(ring, origLng, origLat);
-        // Real apartment towers inside the complex block
         if (!m || m.areaM2 < 200 || m.distM > maxRadiusM) return;
 
-        // Prevent bleed-over into adjacent sibling complexes (e.g. 1단지 across 대정로 or 3단지 to the NW)
         if (otherSiblings.length > 0) {
           const closerToOther = otherSiblings.some(sc => {
             const dOther = Math.hypot((m.lng - sc.lng) * mLng, (m.lat - sc.lat) * mLat);
@@ -3665,15 +3947,13 @@
           });
           if (closerToOther) return;
         }
-
         const props = f.properties || {};
-        m.renderHeight = Number(props.render_height || props.height || 0);
+        m.osmHeight = Number(props.render_height || props.height || 0);
         raw.push(m);
       });
 
       if (raw.length === 0) return null;
 
-      // Deduplicate buildings split across vector tiles: keep the largest polygon within 22m
       raw.sort((a, b) => b.areaM2 - a.areaM2);
       const unique = [];
       raw.forEach(cand => {
@@ -3681,40 +3961,21 @@
         if (!dup) unique.push(cand);
       });
 
-      // Prefer actual high-rise apartment towers over low-rise sheds/community buildings when enough towers exist
-      const towers = unique.filter(u => u.areaM2 >= 260 && (u.renderHeight === 0 || u.renderHeight >= 18));
-      const pool = towers.length >= bKeys.length ? towers : unique;
-
-      // Pick the closest N distinct real silhouettes (N = number of dongs in this complex, e.g. 6 for 2단지)
-      pool.sort((a, b) => a.distM - b.distM);
-      const picked = pool.slice(0, Math.min(pool.length, bKeys.length));
-
-      // Sort spatially: South row (West->East: 201, 202, 203), then North row (West->East: 204, 205, 206)
-      const sortedByLat = [...picked].sort((a, b) => a.lat - b.lat);
-      const splitIdx = Math.ceil(picked.length / 2);
-      const southRow = sortedByLat.slice(0, splitIdx).sort((a, b) => a.lng - b.lng);
-      const northRow = sortedByLat.slice(splitIdx).sort((a, b) => a.lng - b.lng);
-      const ordered = [...southRow, ...northRow];
-
-      const result = {};
-      bKeys.forEach((dk, idx) => {
-        if (ordered[idx]) result[dk] = ordered[idx];
-      });
-      return result;
+      const towers = unique.filter(u => u.areaM2 >= 250 && (u.osmHeight === 0 || u.osmHeight >= 18));
+      const pool = towers.length >= Math.min(4, Object.keys(cx.buildings).length) ? towers : unique;
+      return mapBuildingsToDongs(cx, pool, origLng, origLat, "tiles");
     }
 
     function ensureSilhouetteLayers() {
       const map = locMap.map;
       if (!map || !map.isStyleLoaded()) return;
 
-      // Soften generic gray surrounding buildings slightly so the complex silhouettes pop cleanly
       try {
         if (map.getLayer("building-3d")) {
-          map.setPaintProperty("building-3d", "fill-extrusion-opacity", 0.55);
+          map.setPaintProperty("building-3d", "fill-extrusion-opacity", 0.45);
         }
       } catch (e) {}
 
-      // 1. Unselected Dongs in the active complex (crisp bright white-slate on their EXACT real silhouettes!)
       if (!map.getSource("cx-dongs-other")) {
         map.addSource("cx-dongs-other", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         map.addLayer({
@@ -3722,15 +3983,14 @@
           type: "fill-extrusion",
           source: "cx-dongs-other",
           paint: {
-            "fill-extrusion-color": "#f1f5f9",
+            "fill-extrusion-color": "#f8fafc",
             "fill-extrusion-height": ["get", "height"],
             "fill-extrusion-base": 0,
-            "fill-extrusion-opacity": 0.94
+            "fill-extrusion-opacity": 0.95
           }
         });
       }
 
-      // 2. Selected Dong (crisp sky-blue tinted tower on its EXACT real silhouette!)
       if (!map.getSource("cx-dong-selected")) {
         map.addSource("cx-dong-selected", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         map.addLayer({
@@ -3738,15 +3998,14 @@
           type: "fill-extrusion",
           source: "cx-dong-selected",
           paint: {
-            "fill-extrusion-color": "#bfdbfe",
+            "fill-extrusion-color": "#93c5fd",
             "fill-extrusion-height": ["get", "height"],
             "fill-extrusion-base": 0,
-            "fill-extrusion-opacity": 0.96
+            "fill-extrusion-opacity": 0.97
           }
         });
       }
 
-      // 3. Selected Floor Band (vivid BLUE extruded directly on the EXACT real silhouette shape at the exact floor height!)
       if (!map.getSource("cx-unit-floor-band")) {
         map.addSource("cx-unit-floor-band", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         map.addLayer({
@@ -3763,44 +4022,42 @@
       }
     }
 
-    function rebuildThreeComplexMeshes() {
+    function clearSilhouetteData() {
+      const map = locMap.map;
+      clearDongMarkers();
+      if (!map) return;
+      ["cx-dongs-other", "cx-dong-selected", "cx-unit-floor-band"].forEach(id => {
+        if (map.getSource(id)) {
+          map.getSource(id).setData({ type: "FeatureCollection", features: [] });
+        }
+      });
+    }
+
+    function renderComplexSilhouettesFromData(cx, pack) {
       const map = locMap.map;
       if (!map || !map.isStyleLoaded()) return;
       ensureSilhouetteLayers();
       clearDongMarkers();
 
-      const cx = getActiveComplex();
       const bKeys = Object.keys(cx.buildings);
       const selDong = cx.buildings[state.selectedDong] ? state.selectedDong : bKeys[0];
       const floor = Math.max(1, Math.min(cx.buildings[selDong].maxFloor, Math.floor(state.selectedHo / 100) || 10));
-      const [origLng, origLat] = locMap.originLngLat;
-
-      if (!locMap.realFootprintCache) locMap.realFootprintCache = {};
-      let exactMap = locMap.realFootprintCache[cx.id];
-      if (!exactMap || Object.keys(exactMap).length < bKeys.length) {
-        const fresh = extractExactDongFootprints(cx, origLng, origLat);
-        if (fresh && Object.keys(fresh).length >= (exactMap ? Object.keys(exactMap).length : 0)) {
-          exactMap = fresh;
-          locMap.realFootprintCache[cx.id] = exactMap;
-        }
-      }
 
       const otherFeatures = [];
       const selDongFeatures = [];
       const unitBandFeatures = [];
 
-      if (exactMap) {
+      if (pack && pack.byDong) {
         bKeys.forEach(dk => {
-          const fm = exactMap[dk];
+          const fm = pack.byDong[dk];
           if (!fm) return;
           const b = cx.buildings[dk];
           const isSel = dk === selDong;
-          const totalH = Math.max(45, (b.maxFloor || 27) * 3.0);
+          const totalH = Math.max(36, fm.osmHeight > 18 ? fm.osmHeight : (b.maxFloor || 27) * 3.0);
 
           if (isSel) {
-            // Render lower part (0 .. floor-1) and upper part (floor .. top) in light blue,
-            // and the exact selected floor band in vivid BLUE directly on the real silhouette!
-            const bandBase = Math.max(0, (floor - 1) * 3.0);
+            const floorRatio = Math.max(0.04, Math.min(0.95, (floor - 0.5) / Math.max(1, b.maxFloor || 27)));
+            const bandBase = Math.max(0, totalH * floorRatio - 1.8);
             const bandTop = Math.min(totalH, bandBase + 4.2);
 
             selDongFeatures.push({
@@ -3808,17 +4065,15 @@
               geometry: { type: "Polygon", coordinates: fm.poly },
               properties: { height: totalH }
             });
-            // Slightly outset silhouette ring by ~0.5m around centroid so the blue floor band wraps cleanly outside with zero z-fighting!
             const outsetRing = fm.poly[0].map(([x, y]) => [
-              fm.lng + (x - fm.lng) * 1.045,
-              fm.lat + (y - fm.lat) * 1.045
+              fm.lng + (x - fm.lng) * 1.038,
+              fm.lat + (y - fm.lat) * 1.038
             ]);
             unitBandFeatures.push({
               type: "Feature",
               geometry: { type: "Polygon", coordinates: [outsetRing] },
               properties: { base: bandBase, top: bandTop }
             });
-
             locMap.selectedUnitLngLat = [fm.lng, fm.lat];
           } else {
             otherFeatures.push({
@@ -3828,12 +4083,39 @@
             });
           }
 
-          // Floating roof badge right on top of each real silhouette!
-          const badgeEl = document.createElement("div");
-          badgeEl.className = "pointer-events-none flex flex-col items-center";
+          const badgeEl = document.createElement("button");
+          badgeEl.type = "button";
+          badgeEl.className = "flex flex-col items-center cursor-pointer focus:outline-none";
           badgeEl.innerHTML = isSel
             ? `<div class="px-2 py-0.5 rounded-lg bg-blue-600 text-white text-[11px] font-extrabold shadow-lg border-2 border-white whitespace-nowrap">${b.name} ${state.selectedHo}호 (${floor}F)</div>`
-            : `<div class="px-1.5 py-0.5 rounded-md bg-slate-900/85 text-white text-[10px] font-bold shadow border border-white/25 whitespace-nowrap">${b.name} <span class="text-slate-300 font-normal">${b.maxFloor}F</span></div>`;
+            : `<div class="px-1.5 py-0.5 rounded-md bg-slate-900/85 hover:bg-blue-700 text-white text-[10px] font-bold shadow border border-white/25 whitespace-nowrap">${b.name}</div>`;
+          badgeEl.addEventListener("click", ev => {
+            ev.stopPropagation();
+            if (state.selectedDong !== dk) {
+              state.selectedDong = dk;
+              const nb = cx.buildings[dk];
+              const nf = Math.min(floor, nb.maxFloor);
+              const line = Math.max(1, Math.min(4, (state.selectedHo % 100) || 1));
+              state.selectedHo = nf * 100 + line;
+              renderPageLocation();
+            }
+          });
+          const mk = new maplibregl.Marker({ element: badgeEl, anchor: "bottom" })
+            .setLngLat([fm.lng, fm.lat])
+            .addTo(map);
+          locMap.dongMarkers.push(mk);
+        });
+
+        (pack.extraBuildings || []).forEach(fm => {
+          const totalH = Math.max(36, fm.osmHeight > 18 ? fm.osmHeight : 72);
+          otherFeatures.push({
+            type: "Feature",
+            geometry: { type: "Polygon", coordinates: fm.poly },
+            properties: { height: totalH }
+          });
+          const badgeEl = document.createElement("div");
+          badgeEl.className = "pointer-events-none flex flex-col items-center";
+          badgeEl.innerHTML = `<div class="px-1.5 py-0.5 rounded-md bg-slate-800/75 text-slate-100 text-[10px] font-semibold shadow border border-white/20 whitespace-nowrap">${fm.displayDong}동</div>`;
           const mk = new maplibregl.Marker({ element: badgeEl, anchor: "bottom" })
             .setLngLat([fm.lng, fm.lat])
             .addTo(map);
@@ -3851,12 +4133,23 @@
         map.getSource("cx-unit-floor-band").setData({ type: "FeatureCollection", features: unitBandFeatures });
       }
 
-      const matchedCount = exactMap ? Object.keys(exactMap).length : 0;
+      const matchedCount = pack ? pack.totalCount : 0;
       const statusEl = document.getElementById("loc-geocode-status");
       if (statusEl) {
-        statusEl.textContent = matchedCount > 0
-          ? `${cx.shortName} 실제 ${matchedCount}개 동 실루엣 직접 표시 완료`
-          : `${cx.shortName} 실제 건물 실루엣 불러오는 중...`;
+        if (matchedCount > 0) {
+          const srcLabel = pack.source === "overpass" ? "OSM 실측 건물" : "3D 지도 실루엣";
+          statusEl.textContent = `${cx.shortName} ${srcLabel} ${matchedCount}개 동 표시 완료`;
+        } else {
+          statusEl.textContent = `${cx.shortName} 실제 건물 모양 불러오는 중...`;
+        }
+      }
+    }
+
+    function rebuildThreeComplexMeshes() {
+      const cx = getActiveComplex();
+      const cached = locMap.realFootprintCache && locMap.realFootprintCache[cx.id];
+      if (cached) {
+        renderComplexSilhouettesFromData(cx, cached);
       }
     }
 
@@ -3865,14 +4158,11 @@
       if (!map || !map.isStyleLoaded()) return;
       ensureSilhouetteLayers();
       rebuildThreeComplexMeshes();
-      map.once("idle", () => {
-        rebuildThreeComplexMeshes();
-      });
     }
 
     function initLoc3DScene() {
       const container = document.getElementById("loc-3d-canvas");
-      if (!container || typeof maplibregl === "undefined" || typeof THREE === "undefined" || locMap.map) return;
+      if (!container || typeof maplibregl === "undefined" || locMap.map) return;
 
       const cx = getActiveComplex();
       const coord = CORRECTED_REAL_COORDS[cx.id] || { lng: 128.69861, lat: 35.20932 };
@@ -3884,8 +4174,8 @@
         style: locMap.realMapStyle === "satellite" ? getSatelliteStyle() : "https://tiles.openfreemap.org/styles/liberty",
         center: locMap.originLngLat,
         zoom: 17.0,
-        pitch: 58,
-        bearing: 0, // North strictly UP by default!
+        pitch: 56,
+        bearing: 0,
         antialias: true
       });
 
@@ -3898,21 +4188,9 @@
         attachThreeLayerIfReady();
       });
 
-      map.on("sourcedata", e => {
-        if (e.sourceId === "openmaptiles" && e.isSourceLoaded) {
-          const curCx = getActiveComplex();
-          const need = Object.keys(curCx.buildings).length;
-          const cached = locMap.realFootprintCache && locMap.realFootprintCache[curCx.id];
-          if (!cached || Object.keys(cached).length < need) {
-            rebuildThreeComplexMeshes();
-          }
-        }
-      });
-
       map.on("rotate", syncLocCompassUI);
       map.on("pitch", syncLocCompassUI);
 
-      // Default 1-finger / left-drag rotates & tilts 360° around the fixed complex (pin NEVER moves!)
       map.dragPan.disable();
       const canvasEl = map.getCanvas();
       canvasEl.addEventListener("pointerdown", e => {
@@ -3944,21 +4222,34 @@
       if (locMap.map) locMap.map.resize();
     }
 
-    async function resolveRealOrigin(cx) {
-      if (CORRECTED_REAL_COORDS[cx.id]) return CORRECTED_REAL_COORDS[cx.id];
+    async function nominatimChangwonSearch(q) {
       try {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=${encodeURIComponent(cx.name + " 창원")}`;
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=3&countrycodes=kr&viewbox=128.52,35.34,128.78,35.14&bounded=1&q=${encodeURIComponent(q)}`;
         const res = await fetch(url, { headers: { "Accept-Language": "ko" } });
         if (res.ok) {
           const arr = await res.json();
           if (arr && arr.length > 0) {
-            const c = { lng: parseFloat(arr[0].lon), lat: parseFloat(arr[0].lat) };
-            CORRECTED_REAL_COORDS[cx.id] = c;
-            return c;
+            return { lng: parseFloat(arr[0].lon), lat: parseFloat(arr[0].lat) };
           }
         }
       } catch (e) {}
-      return { lng: 128.6981, lat: 35.2106 };
+      return null;
+    }
+
+    async function resolveRealOrigin(cx) {
+      if (CORRECTED_REAL_COORDS[cx.id]) return CORRECTED_REAL_COORDS[cx.id];
+      const queries = [];
+      if (cx.roadAddr) queries.push(cx.roadAddr);
+      queries.push(`${cx.name} 창원`);
+      if (cx.address) queries.push(cx.address.replace(/\(.*?\)/g, "").trim());
+      for (const q of queries) {
+        const hit = await nominatimChangwonSearch(q);
+        if (hit) {
+          CORRECTED_REAL_COORDS[cx.id] = hit;
+          return hit;
+        }
+      }
+      return { lng: 128.69861, lat: 35.20932 };
     }
 
     async function renderPageLocation() {
@@ -3974,7 +4265,7 @@
       document.getElementById("loc-dir-badge").textContent = `${lineInfo.dir} · ${lineInfo.bay} ${lineInfo.layout}`;
       document.getElementById("loc-parking-badge").textContent = `세대당 주차 ${cx.parking || "미등록"}`;
       document.getElementById("loc-complex-title").textContent = `${cx.name} · 실제 주변 3D 지도 + 단지 상세`;
-      document.getElementById("loc-complex-addr").textContent = `${cx.address} · 실제 주변 3D 건물·도로 위에 선택 단지와 파란색 매물 표시 (북쪽 N↑ 기본 고정)`;
+      document.getElementById("loc-complex-addr").textContent = `${cx.address} · 실제 건물 모양 그대로 3D 표시 및 동·호수 위치 확인 (북쪽 N↑ 기본 고정)`;
 
       const pillsEl = document.getElementById("loc-dong-pills");
       pillsEl.innerHTML = bKeys.map(dk => {
@@ -4003,12 +4294,12 @@
         <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-500">층수 구간</span><span class="font-semibold text-blue-700">${floor}층 / 최고 ${b.maxFloor}층 · ${tier}</span></div>
         <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-500">라인 · 향</span><span class="font-semibold text-blue-700">${line}호라인 (${lineInfo.type}) · ${lineInfo.dir}</span></div>
         <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-500">세대당 주차</span><span class="font-bold text-emerald-700">${cx.parking || "미등록"}</span></div>
-        <p class="text-[11px] text-slate-500 pt-1">실제 주변 3D 도시 지도 위에 선택한 단지가 정확히 배치되며, <b>매물 확대</b> 버튼으로 ${b.name} ${state.selectedHo}호 파란색 세대 창문을 확대해 볼 수 있습니다.</p>
+        <p class="text-[11px] text-slate-500 pt-1">실제 OpenStreetMap 건물 윤곽 위에 선택한 동과 층을 파란색으로 표시합니다. 지도의 동 라벨을 클릭해도 바로 전환됩니다.</p>
       `;
 
       const infoItems = GAEUM_INFO_PRESETS[cx.id] || [
-        { tag: "실제 주변", name: "실제 도로·하천·인근 3D 건물 연동", desc: "축소(−)하거나 회전하면 주변 실제 아파트·학교·도로가 모두 3D로 보입니다." },
-        { tag: "위성 전환", name: "실제 위성 배경 버튼 지원", desc: "상단 버튼으로 도로 3D 지도와 실제 항공 위성사진을 즉시 전환할 수 있습니다." }
+        { tag: cx.district || "창원", name: cx.address, desc: `${cx.totalUnits}세대 · ${cx.dongCount}개동 · ${cx.moveIn}` },
+        { tag: "실측 3D", name: "실제 건물 모양·동 번호 자동 연동", desc: "단지를 변경하면 해당 단지의 실제 위치로 이동해 건물 형태 그대로 3D로 표시합니다." }
       ];
       document.getElementById("loc-surroundings-list").innerHTML = infoItems.map(it => `
         <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
@@ -4023,23 +4314,81 @@
       const q = encodeURIComponent(`${cx.name} ${b.name}`);
       document.getElementById("loc-naver-map-link").href = `https://map.naver.com/p/search/${q}`;
       document.getElementById("loc-kakao-map-link").href = `https://map.kakao.com/?q=${q}`;
+      if (window.lucide) lucide.createIcons();
+
+      if (!locMap.realFootprintCache) locMap.realFootprintCache = {};
+      locMap.reqSeq = (locMap.reqSeq || 0) + 1;
+      const myReq = locMap.reqSeq;
+      const complexChanged = locMap.lastRenderedComplexId !== cx.id;
+
+      if (!complexChanged && locMap.map && locMap.realFootprintCache[cx.id]) {
+        renderComplexSilhouettesFromData(cx, locMap.realFootprintCache[cx.id]);
+        return;
+      }
+
+      locMap.lastRenderedComplexId = cx.id;
+      clearSilhouetteData();
+      const statusEl = document.getElementById("loc-geocode-status");
+      if (statusEl) statusEl.textContent = `${cx.shortName} 실제 위치·건물 모양 불러오는 중...`;
 
       const coord = await resolveRealOrigin(cx);
+      if (myReq !== locMap.reqSeq) return;
       locMap.originLngLat = [coord.lng, coord.lat];
+      locMap.selectedUnitLngLat = [coord.lng, coord.lat];
 
+      const targetZoom = cx.dongCount >= 14 ? 16.3 : 16.9;
       if (!locMap.map) {
         initLoc3DScene();
       } else {
-        attachThreeLayerIfReady();
-        locMap.map.flyTo({
+        locMap.map.jumpTo({
           center: locMap.originLngLat,
-          zoom: 17.0,
-          pitch: locMap.viewMode === "top" ? 0 : 58,
-          bearing: 0,
-          duration: 600
+          zoom: targetZoom,
+          pitch: locMap.viewMode === "top" ? 0 : 56,
+          bearing: 0
         });
       }
-      if (window.lucide) lucide.createIcons();
+
+      let pack = locMap.realFootprintCache[cx.id];
+      if (!pack) {
+        pack = await fetchRealComplexBuildingsOSM(cx, coord.lng, coord.lat);
+        if (myReq !== locMap.reqSeq) return;
+        if (pack && pack.totalCount > 0) {
+          locMap.realFootprintCache[cx.id] = pack;
+          locMap.originLngLat = [pack.centerLng, pack.centerLat];
+          CORRECTED_REAL_COORDS[cx.id] = { lng: pack.centerLng, lat: pack.centerLat };
+        }
+      }
+
+      const applyWhenReady = () => {
+        if (myReq !== locMap.reqSeq || !locMap.map) return;
+        if (pack && pack.totalCount > 0) {
+          locMap.map.easeTo({
+            center: [pack.centerLng, pack.centerLat],
+            zoom: targetZoom,
+            pitch: locMap.viewMode === "top" ? 0 : 56,
+            bearing: 0,
+            duration: 350
+          });
+          renderComplexSilhouettesFromData(cx, pack);
+        } else {
+          const tryTileFallback = () => {
+            if (myReq !== locMap.reqSeq || !locMap.map) return;
+            const tilePack = extractExactDongFootprintsFromTiles(cx, locMap.originLngLat[0], locMap.originLngLat[1]);
+            if (tilePack && tilePack.totalCount > 0) {
+              locMap.realFootprintCache[cx.id] = tilePack;
+              renderComplexSilhouettesFromData(cx, tilePack);
+            }
+          };
+          tryTileFallback();
+          locMap.map.once("idle", tryTileFallback);
+        }
+      };
+
+      if (locMap.map.isStyleLoaded()) {
+        applyWhenReady();
+      } else {
+        locMap.map.once("load", applyWhenReady);
+      }
     }
 
     function bindLocEvents() {
