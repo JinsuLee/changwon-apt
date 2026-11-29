@@ -1,7 +1,7 @@
 /* 4. 위치·3D 지도 — MapLibre handles basemaps and depth in one map. */
 const LOCATION_VECTOR_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const LOCATION_CITY_CENTER = [128.681, 35.228];
-const LOCATION_EXTENT = [128.52, 35.14, 128.78, 35.34];
+const LOCATION_EXTENT = [128.50, 35.13, 128.82, 35.40];
 const LOCATION_LAYOUTS = new Set(["thesharp1", "thesharp2", "thesharp3", "hanwha", "prugio", "xi"]);
 const locMap = {
   map: null, complexId: null, origin: null, bounds: null, buildings: {}, candidates: {}, selected: null,
@@ -69,7 +69,7 @@ function locationUnit(cx) {
   const floor = Math.floor(ho / 100);
   const line = ho % 100;
   const info = LOCATION_LAYOUTS.has(cx.id) ? building?.lines?.[line] : null;
-  return { dong: currentDong, name: `${currentDong}동`, floor, line, ho, info, levels, maxFloor };
+  return { dong: currentDong, name: currentDong === "example" ? "예시 동" : `${currentDong}동`, floor, line, ho, info, levels, maxFloor };
 }
 
 function setLocationUnit(cx, dong, ho) {
@@ -302,6 +302,9 @@ function locationPack(cx) {
   if (pack) return { origin: pack.center, bounds: pack.bounds, buildings: pack.buildings, candidates: pack.candidates };
   const manual = locationSavedValue(locationCenterKey(cx));
   if (locationPointValid(manual)) return { origin: manual, bounds: null, buildings: {}, candidates: {} };
+  if (locationPointValid(cx.mapPosition)) {
+    return { origin: cx.mapPosition, bounds: null, buildings: {}, candidates: {} };
+  }
   if (locMap.requests.has(cx.id)) return locMap.requests.get(cx.id);
   const request = (async () => {
     const position = await getLocationOrigin(cx);
@@ -662,7 +665,7 @@ function renderLocationDetails(cx, unit) {
     button.className = "location-dong";
     button.dataset.locDong = key;
     button.setAttribute("aria-pressed", String(key === dong));
-    button.textContent = `${key}동`;
+    button.textContent = key === "example" ? "예시 동" : `${key}동`;
     const knownFloor = locMap.complexId === cx.id ? locMap.buildings[key]?.levels : null;
     button.addEventListener("click", () => setLocationUnit(cx, key, Math.min(floor, knownFloor || floor) * 100 + line));
     return button;
@@ -673,7 +676,7 @@ function renderLocationDetails(cx, unit) {
     const f = floorOptions - i;
     return new Option(`${f}층`, f, false, f === floor);
   }));
-  locEl("loc-dong-input").value = dong;
+  locEl("loc-dong-input").value = dong === "example" ? "" : dong;
   locEl("loc-ho-input").value = ho;
 
   locEl("loc-analysis-unit").textContent = `${name} ${ho}호`;
@@ -695,7 +698,7 @@ function renderLocationDetails(cx, unit) {
 
   const roads = { "1": "대원로 80", "2": "대원로 60", "3": "대원로 79" };
   const mapQuery = catalog === LOCATION_COMPLEX_MAPS.eileen_daewon && roads[dong[0]]
-    ? `창원시 성산구 ${roads[dong[0]]}` : `${cx.name} ${name}`;
+    ? `창원시 성산구 ${roads[dong[0]]}` : cx.catalogOnly ? address : `${cx.name} ${name}`;
   const query = encodeURIComponent(mapQuery);
   locEl("loc-naver-map-link").href = `https://map.naver.com/p/search/${query}`;
   locEl("loc-kakao-map-link").href = `https://map.kakao.com/?q=${query}`;
@@ -707,7 +710,7 @@ async function renderPageLocation() {
   if (changed) {
     const catalog = locationCatalog(cx);
     Object.assign(locMap, {
-      complexId: cx.id, origin: catalog?.center || null, bounds: catalog?.bounds || null,
+      complexId: cx.id, origin: catalog?.center || cx.mapPosition || null, bounds: catalog?.bounds || null,
       buildings: {}, candidates: {},
       lastDong: null, loaded: false, editing: null, direction: false
     });

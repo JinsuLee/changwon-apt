@@ -174,14 +174,18 @@ function renderSchoolResults(data, cx, position, zoneIds) {
   const selected = schools.find(school => school.id === schoolView.selected) || schools[0];
   schoolView.selected = selected?.id || null;
   const matchedZones = selected ? zoneIds.filter(id => data.zones[id]?.schools.includes(selected.id)) : [];
-  const peers = !selected ? [] : Object.entries(data.apartments).flatMap(([id, apt]) => {
-    const other = state.complexes[id];
-    if (!other || id === cx.id || schoolAptFor(data, cx) === apt) return [];
-    const groups = apt.zones[schoolView.grade];
+  const selectedApt = schoolAptFor(data, cx);
+  const peers = !selected ? [] : Object.values(state.complexes).flatMap(other => {
+    if (other.id === cx.id || !isSelectableComplex(other)) return [];
+    const apt = schoolAptFor(data, other);
+    if (apt && apt === selectedApt) return [];
+    const otherPosition = apt?.mapPosition || apt?.position || other.mapPosition;
+    if (!locationPointValid(otherPosition)) return [];
+    const groups = apt ? apt.zones[schoolView.grade] : schoolZoneIds(data, null, otherPosition);
     const match = schoolView.grade === "primary"
       ? groups.some(zone => data.zones[zone]?.schools.includes(selected.id))
       : groups.some(zone => matchedZones.includes(zone));
-    return match ? [{ id, position: apt.mapPosition || apt.position, name: other.name }] : [];
+    return match ? [{ id: other.id, position: otherPosition, name: other.name }] : [];
   }).sort((a, b) => schoolMetres(position, a.position) - schoolMetres(position, b.position));
 
   schoolElement("school-status").textContent = !position
@@ -211,7 +215,7 @@ function renderSchoolResults(data, cx, position, zoneIds) {
 
   schoolElement("school-peer-title").textContent = schoolView.grade === "primary" ? "같은 초등학교 배정권 아파트" : "같은 학교군 아파트";
   schoolElement("school-peer-note").textContent = selected
-    ? `앱 기본 등록 단지 중 ${peers.length}곳 · 여러 통학구역에 걸친 단지 포함` : "";
+    ? `좌표가 확인된 등록 단지 중 ${peers.length}곳` : "";
   schoolElement("school-peers").replaceChildren(...peers.map(peer => {
     const row = schoolNode("li", "", "rounded-xl border border-slate-200 p-2.5");
     const button = schoolNode("button", peer.name, "school-option");
