@@ -12,7 +12,7 @@
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="./location-footprints.js?v=20261129-2"></script>
   <script src="./location-map.js?v=20261129-2"></script>
-  <script src="./school-map.js?v=20261129"></script>
+  <script src="./school-map.js?v=20261129-pins"></script>
   <style>
     #loc-3d-wrap { isolation: isolate; }
     #loc-dong-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
@@ -768,7 +768,7 @@
             <span><span class="font-bold text-blue-700">●</span> 선택 아파트</span>
             <span><span class="font-bold text-teal-700">●</span> 학교</span>
             <span><span class="font-bold text-violet-700">●</span> 같은 배정권 단지</span>
-            <span>점선 · 직선거리</span>
+            <span>점선 · 학교 기준점까지 직선거리</span>
           </div>
         </div>
         <div class="space-y-4 lg:col-span-4">
@@ -787,6 +787,7 @@
       <div class="flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-600">
         <p id="school-source-date"></p>
         <a href="https://schoolzone.emac.kr/publicData/publicDataList.do" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700">학구도 공공데이터</a>
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700">위치 자료 © OpenStreetMap contributors</a>
         <a href="https://schoolzone.emac.kr/gis/searchInfo.do" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700">주소별 배정 확인</a>
         <a href="https://cwedu.gne.go.kr/cwedu/na/ntt/selectNttInfo.do?nttSn=2874904" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700">2026 초등 통학구역 공고</a>
         <a href="https://cwedu.gne.go.kr/cwedu/na/ntt/selectNttInfo.do?nttSn=3045060" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700">2027 중학교군 고시</a>

@@ -1,5 +1,6 @@
-/* Zone geometry, school locations and school-zone relationships come from the
- * Korea Educational Facilities Safety Institute public data release. */
+/* School zones and assignments: Korea Educational Facilities Safety Institute.
+ * Mapped site points: © OpenStreetMap contributors (ODbL).
+ * https://www.openstreetmap.org/copyright */
 const schoolView = { grade: "primary", data: null, request: null, version: 0,
   complexId: null, dong: "", selected: null, map: null, mapReady: false, markers: [], scene: null };
 const SCHOOL_GRADES = { primary: "초등학교", middle: "중학교", high: "고등학교" };
@@ -19,7 +20,7 @@ function schoolNode(tag, text, className) {
 function loadSchoolData() {
   if (schoolView.data) return Promise.resolve(schoolView.data);
   if (!schoolView.request) {
-    schoolView.request = fetch("./data/changwon_schools.json?v=20260920").then(response => {
+    schoolView.request = fetch("./data/changwon_schools.json?v=20261129-pins").then(response => {
       if (!response.ok) throw new Error("학구도 자료를 불러오지 못했습니다.");
       return response.json();
     }).then(data => {
@@ -76,6 +77,7 @@ function schoolDongOptions(apt) {
 
 function schoolMarker(kind, point, title, action) {
   const node = schoolNode(action ? "button" : "span", "", "school-marker");
+  node.dataset.schoolMarker = kind;
   node.style.backgroundColor = SCHOOL_COLORS[kind];
   node.title = title;
   node.setAttribute("aria-label", title);
@@ -166,7 +168,8 @@ function renderSchoolResults(data, cx, position, zoneIds) {
   const zones = zoneIds.map(id => data.zones[id]).filter(Boolean);
   const schools = [...new Set(zones.flatMap(zone => zone.schools))].map(id => {
     const school = data.schools[id];
-    return { ...school, id, distance: position && school.position ? schoolMetres(position, school.position) : Infinity };
+    const point = school.mapPosition || school.position;
+    return { ...school, id, position: point, distance: position && point ? schoolMetres(position, point) : Infinity };
   }).sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name, "ko"));
   const selected = schools.find(school => school.id === schoolView.selected) || schools[0];
   schoolView.selected = selected?.id || null;
@@ -178,7 +181,7 @@ function renderSchoolResults(data, cx, position, zoneIds) {
     const match = schoolView.grade === "primary"
       ? groups.some(zone => data.zones[zone]?.schools.includes(selected.id))
       : groups.some(zone => matchedZones.includes(zone));
-    return match ? [{ id, position: apt.position, name: other.name }] : [];
+    return match ? [{ id, position: apt.mapPosition || apt.position, name: other.name }] : [];
   }).sort((a, b) => schoolMetres(position, a.position) - schoolMetres(position, b.position));
 
   schoolElement("school-status").textContent = !position
@@ -198,7 +201,10 @@ function renderSchoolResults(data, cx, position, zoneIds) {
       schoolView.selected = school.id;
       renderSchoolResults(data, cx, position, zoneIds);
     });
-    const details = [school.kind, school.address, `직선 ${schoolDistance(school.distance)}`].filter(Boolean).join(" · ");
+    const basis = school.mapPositionBasis === "campus" ? "교내 기준점"
+      : school.mapPositionBasis === "mapped-school" ? "지도 등록 위치" : "공공자료 좌표";
+    const details = [school.kind, school.address, `${basis}까지 직선 ${schoolDistance(school.distance)}`]
+      .filter(Boolean).join(" · ");
     row.append(button, schoolNode("p", details, "mt-1 text-xs text-slate-600"));
     return row;
   }));
@@ -240,7 +246,9 @@ async function renderSchoolPage() {
     if (version !== schoolView.version || state.activePage !== "school") return;
     schoolDongOptions(apt);
     const ring = schoolView.dong && locationCatalog(cx)?.buildings[schoolView.dong]?.ring;
-    const position = ring ? locationRingInfo(ring).center : apt?.position || pack?.origin;
+    const position = apt?.dongPositions?.[schoolView.dong] || (ring
+      ? locationRingInfo(ring).center
+      : apt?.mapPosition || apt?.position || pack?.origin);
     renderSchoolResults(data, cx, position, schoolZoneIds(data, apt, position));
   } catch (error) {
     if (version === schoolView.version && state.activePage === "school") {
