@@ -2,7 +2,6 @@
 const LOCATION_VECTOR_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const LOCATION_CITY_CENTER = [128.681, 35.228];
 const LOCATION_EXTENT = [128.50, 35.13, 128.82, 35.40];
-const LOCATION_LAYOUTS = new Set(["thesharp1", "thesharp2", "thesharp3", "hanwha", "prugio", "xi"]);
 const locMap = {
   map: null, complexId: null, origin: null, bounds: null, buildings: {}, candidates: {}, selected: null,
   style: "vector", view: "3d", drag: "rotate", labels: [], requests: new Map(),
@@ -68,7 +67,8 @@ function locationUnit(cx) {
   const ho = selection?.ho || locationHouseNumber(state.selectedHo) || 101;
   const floor = Math.floor(ho / 100);
   const line = ho % 100;
-  const info = LOCATION_LAYOUTS.has(cx.id) ? building?.lines?.[line] : null;
+  const profile = unitProfile(cx, currentDong, ho);
+  const info = { ...profile.real, azimuth: profile.azimuth };
   return { dong: currentDong, name: currentDong === "example" ? "예시 동" : `${currentDong}동`, floor, line, ho, info, levels, maxFloor };
 }
 
@@ -76,7 +76,7 @@ function setLocationUnit(cx, dong, ho) {
   locMap.editing = null;
   locMap.direction = false;
   locMap.selection = { complexId: cx.id, dong, ho };
-  if (Object.hasOwn(cx.buildings, dong) && ho % 100 <= 4 && Math.floor(ho / 100) <= cx.buildings[dong].maxFloor) {
+  if (Object.hasOwn(cx.buildings, dong) && unitNumberIsValid(ho)) {
     state.selectedDong = dong;
     state.selectedHo = ho;
     syncFormInputs();
@@ -131,7 +131,7 @@ function locationFacade(shape, unit, savedPoint) {
   const scores = shape.edges.map(edge => {
     if (!savedPoint) {
       const align = edge.nx * Math.sin(angle) + edge.ny * Math.cos(angle);
-      return { edge, t: unit.line / 5, score: align * 3 + Math.min(1, edge.length / 38) };
+      return { edge, t: 0.5, score: align * 3 + Math.min(1, edge.length / 38) };
     }
     const [x, y] = calibrationMeters;
     const t = Math.max(0.02, Math.min(0.98, ((x - edge.x) * edge.dx + (y - edge.y) * edge.dy) / edge.length ** 2));
