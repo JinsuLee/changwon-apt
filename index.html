@@ -12,6 +12,7 @@
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="./location-footprints.js?v=20261129-2"></script>
   <script src="./location-map.js?v=20261129-2"></script>
+  <script src="./school-map.js?v=20261129"></script>
   <style>
     #loc-3d-wrap { isolation: isolate; }
     #loc-dong-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
@@ -23,6 +24,16 @@
     #page-location button[aria-pressed="true"] { background: #1d4ed8; color: white; }
     #page-location button[aria-pressed="false"]:not(.location-dong) { background: #f1f5f9; color: #334155; }
     #page-location button:disabled { opacity: .5; cursor: default; }
+    [data-school-grade], .school-option {
+      padding: .35rem .55rem; border-radius: .45rem; font-size: .8rem; font-weight: 600; color: #334155;
+    }
+    [data-school-grade][aria-pressed="true"], .school-option[aria-pressed="true"] {
+      background: #dbeafe; color: #1d4ed8;
+    }
+    .school-marker {
+      width: 1rem; height: 1rem; border: 2px solid white; border-radius: 50%;
+      box-shadow: 0 1px 6px #0f172a66;
+    }
   </style>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
@@ -86,8 +97,7 @@
         </div>
       </div>
 
-      <!-- 4-Page Switcher -->
-      <nav class="flex items-center bg-slate-100 p-1 rounded-xl shrink-0 overflow-x-auto max-w-full" aria-label="페이지 전환">
+      <nav class="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl max-w-full" aria-label="페이지 전환">
         <button id="tab-page1" type="button" class="px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-blue-700 shadow-sm whitespace-nowrap">
           1. 평면·3D일조
         </button>
@@ -102,6 +112,7 @@
           <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
           <span>4. 위치·3D지도</span>
         </button>
+        <button id="tab-page5" type="button" class="px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 whitespace-nowrap">5. 학군</button>
       </nav>
 
       <!-- Data Export/Import -->
@@ -539,7 +550,7 @@
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 id="pyung-strip-title" class="text-sm font-bold text-slate-900">단지 평형별 매매·전세 시세 (2026.11 기준)</h3>
-          <span class="text-[11px] text-slate-400">출처: 리치고 시세 · 국토교통부 실거래 기준</span>
+          <span class="text-[11px] text-slate-500">앱에 등록된 참고값</span>
         </div>
         <div id="pyung-price-strip" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
       </div>
@@ -562,14 +573,15 @@
           </div>
           <div class="relative h-72">
             <canvas id="yearlyPriceChart"></canvas>
+            <p id="price-history-empty" class="hidden h-full place-items-center text-sm text-slate-500"></p>
           </div>
         </div>
 
         <!-- Nearby Rival Complexes Comparison Chart -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div id="gaeum-rival-panel" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
-              <h3 class="text-sm sm:text-base font-bold text-slate-900">가음동 주변 유사단지 반기별 실거래 비교 (전용 84㎡)</h3>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">가음동 참고 비교 · 전용 84㎡</h3>
               <p class="text-[11px] text-slate-500">2024년 상반기 ~ 2026년 하반기 주요 단지 중간값 추이 (억원)</p>
             </div>
           </div>
@@ -602,7 +614,7 @@
       </div>
 
       <!-- Gaeum-dong Price per Pyung Comparison -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+      <div id="gaeum-price-panel" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h3 class="text-sm sm:text-base font-bold text-slate-900">가음동 주요 아파트 평당가 비교 (상위 7개 단지)</h3>
@@ -620,7 +632,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 id="tx-table-title" class="text-sm sm:text-base font-bold text-slate-900">최근 실거래가 내역 (국토교통부 신고 기준)</h3>
-            <p class="text-[11px] text-slate-500">새로운 실거래가를 직접 추가하거나 CSV로 내려받을 수 있습니다.</p>
+            <p id="price-tx-source" class="text-[11px] text-slate-500" role="status"></p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <select id="tx-pyung-filter" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium">
@@ -732,6 +744,54 @@
 
     </section>
 
+    <section id="page-school" class="hidden space-y-4" aria-labelledby="school-title">
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div>
+          <h2 id="school-title" class="text-lg font-bold text-slate-900"></h2>
+          <p id="school-address" class="text-xs text-slate-600"></p>
+        </div>
+        <div class="flex items-center gap-1 rounded-lg bg-slate-100 p-1" aria-label="학교급">
+          <button type="button" data-school-grade="primary" aria-pressed="true">초등학교</button>
+          <button type="button" data-school-grade="middle" aria-pressed="false">중학교</button>
+          <button type="button" data-school-grade="high" aria-pressed="false">고등학교</button>
+        </div>
+        <label id="school-dong-label" class="hidden text-xs font-semibold text-slate-700">
+          동 선택
+          <select id="school-dong" class="ml-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5"></select>
+        </label>
+      </div>
+      <p id="school-status" class="text-sm text-slate-700" role="status"></p>
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-8">
+          <div id="school-map" class="h-[360px] w-full bg-slate-100 sm:h-[490px]" aria-label="학교 및 같은 학군 아파트 지도"></div>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-xs text-slate-600">
+            <span><span class="font-bold text-blue-700">●</span> 선택 아파트</span>
+            <span><span class="font-bold text-teal-700">●</span> 학교</span>
+            <span><span class="font-bold text-violet-700">●</span> 같은 배정권 단지</span>
+            <span>점선 · 직선거리</span>
+          </div>
+        </div>
+        <div class="space-y-4 lg:col-span-4">
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h3 id="school-zone-title" class="text-sm font-bold text-slate-900">학교와 거리</h3>
+            <p id="school-zone-detail" class="mt-1 text-xs text-slate-600"></p>
+            <ul id="school-list" class="mt-3 space-y-2"></ul>
+          </div>
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h3 id="school-peer-title" class="text-sm font-bold text-slate-900">같은 배정권 아파트</h3>
+            <p id="school-peer-note" class="mt-1 text-xs text-slate-600"></p>
+            <ul id="school-peers" class="mt-3 space-y-2"></ul>
+          </div>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-600">
+        <p id="school-source-date"></p>
+        <a href="https://schoolzone.emac.kr/publicData/publicDataList.do" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700">학구도 공공데이터</a>
+        <a href="https://schoolzone.emac.kr/gis/searchInfo.do" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700">주소별 배정 확인</a>
+        <a href="https://cwedu.gne.go.kr/cwedu/na/ntt/selectNttInfo.do?nttSn=2874904" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700">2026 초등 통학구역 공고</a>
+        <a href="https://cwedu.gne.go.kr/cwedu/na/ntt/selectNttInfo.do?nttSn=3045060" target="_blank" rel="noopener noreferrer" class="font-semibold text-blue-700">2027 중학교군 고시</a>
+      </div>
+    </section>
   </main>
 
   <!-- Modal: 라인별 3Bay/4Bay 구조 수정 -->
@@ -1492,7 +1552,7 @@
           [repP]: { sale, jeonse, low: [+(sale * 0.94).toFixed(2), +(sale * 0.98).toFixed(2)], mid: [+(sale * 0.98).toFixed(2), +(sale * 1.02).toFixed(2)], high: [+(sale * 1.01).toFixed(2), +(sale * 1.06).toFixed(2)] },
           39: { sale: +(sale * 1.15).toFixed(2), jeonse: +(jeonse * 1.12).toFixed(2), low: [+(sale * 1.10).toFixed(2), +(sale * 1.14).toFixed(2)], mid: [+(sale * 1.14).toFixed(2), +(sale * 1.18).toFixed(2)], high: [+(sale * 1.17).toFixed(2), +(sale * 1.22).toFixed(2)] }
         },
-        yearly,
+        yearlyPrices: yearly,
         buildings,
         transactions: [
           { date: "2026-11-10", pyungGroup: `${repP}평`, type: `${repP}평 (84A)`, pyungNum: repP, dong: `${dongs[0]}동`, floor: Math.min(18, maxF - 2), price: sale },
@@ -1610,6 +1670,9 @@
     let yearlyChart = null;
     let rivalChart = null;
     let gaeumChart = null;
+    let liveMarketDate = "";
+    const liveMarket = new Map();
+    const generatedComplexIds = new Set(EXTRA_CHANGWON_COMPLEXES.map(complex => complex.id));
 
     function getActiveComplex() {
       return state.complexes[state.activeComplexId] || Object.values(state.complexes)[0];
@@ -2773,16 +2836,34 @@
     }
 
     // ==================== 7. RENDERING PAGE 2 (DYNAMIC PER COMPLEX) ====================
+    function transactionKey({ date, type, dong, floor, price }) {
+      return JSON.stringify([date, type, dong, floor, price]);
+    }
+
+    function priceTransactions(cx) {
+      const live = liveMarket.get(cx.id);
+      const original = new Set((DEFAULT_COMPLEXES[cx.id]?.transactions || []).map(transactionKey));
+      const existing = Array.isArray(cx.transactions) ? cx.transactions : [];
+      const official = new Set((live?.transactions || []).map(transactionKey));
+      const entered = existing.filter(t => t.source === "manual" || (!original.has(transactionKey(t)) && !official.has(transactionKey(t))));
+      const rows = live ? [...live.transactions, ...entered] : generatedComplexIds.has(cx.id) ? entered : existing;
+      return rows.filter(t => typeof t?.date === "string" && Number.isFinite(t.price));
+    }
+
     function renderPriceKPIs() {
       const cx = getActiveComplex();
+      const live = liveMarket.get(cx.id);
+      const generated = generatedComplexIds.has(cx.id);
+      const recentPrice = live?.recentTxLabel || (generated ? "자료 대기" : cx.recentTxLabel);
+      const recentNote = live?.recentTxSub || (generated ? "국토교통부 신고 데이터 미수신" : cx.recentTxSub);
       document.getElementById("price-kpi-grid").innerHTML = `
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p class="text-xs text-slate-500">${cx.repPyung}평 최근 실거래가</p>
-          <p class="text-xl font-bold text-slate-900 mt-1">${cx.recentTxLabel}</p>
-          <p class="text-[11px] text-slate-500 mt-1">${cx.recentTxSub}</p>
+          <p class="text-xs text-slate-500">최근 매매 거래가</p>
+          <p class="text-xl font-bold text-slate-900 mt-1">${recentPrice}</p>
+          <p class="text-[11px] text-slate-500 mt-1">${recentNote}</p>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p class="text-xs text-slate-500">대표 평형 시세 / 전세</p>
+          <p class="text-xs text-slate-500">대표 평형 참고 시세 / 전세</p>
           <p class="text-xl font-bold text-blue-700 mt-1">${cx.marketSale}</p>
           <p class="text-[11px] text-emerald-600 font-medium mt-1">${cx.marketJeonse}</p>
         </div>
@@ -2792,14 +2873,14 @@
           <p class="text-[11px] text-slate-500 mt-1">${cx.growthSub}</p>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p class="text-xs text-slate-500">가음동 평당가 순위</p>
+          <p class="text-xs text-slate-500">등록된 평당가 정보</p>
           <p class="text-xl font-bold text-slate-900 mt-1">${cx.gaeumRank}</p>
-          <p class="text-[11px] text-slate-500 mt-1">평당 ${cx.pyungPrice.toLocaleString()}만원 (2026.11)</p>
+          <p class="text-[11px] text-slate-500 mt-1">평당 ${Number(cx.pyungPrice || 0).toLocaleString()}만원</p>
         </div>
       `;
 
-      document.getElementById("pyung-strip-title").textContent = `${cx.name} 평형별 매매·전세 시세 (2026.11 기준)`;
-      document.getElementById("pyung-price-strip").innerHTML = cx.pyungSummary.map(item => {
+      document.getElementById("pyung-strip-title").textContent = `${cx.name} 평형별 참고 시세`;
+      document.getElementById("pyung-price-strip").innerHTML = (cx.pyungSummary || cx.pyungList || []).map(item => {
         const cls = item.tone === "blue"
           ? "rounded-xl bg-blue-50/70 border border-blue-200 p-3"
           : "rounded-xl bg-slate-50 border border-slate-200 p-3";
@@ -2816,25 +2897,42 @@
 
     function renderYearlyChart() {
       const cx = getActiveComplex();
-      document.getElementById("yearly-chart-title").textContent = `${cx.shortName} 연도별 시세 추이 (${cx.repPyung}평 기준)`;
-      const ctx = document.getElementById("yearlyPriceChart").getContext("2d");
-      let filtered = cx.yearlyPrices;
-      if (state.priceRange === "5y") filtered = cx.yearlyPrices.filter(d => d.year >= 2022);
-      if (state.priceRange === "3y") filtered = cx.yearlyPrices.filter(d => d.year >= 2024);
-      if (!filtered.length) filtered = cx.yearlyPrices;
-
-      const labels = filtered.map(d => d.label);
+      const live = liveMarket.get(cx.id);
+      const history = (live?.yearlyPrices || cx.yearlyPrices || cx.yearly || []).filter(d => Number.isFinite(d?.price));
+      const presetExample = generatedComplexIds.has(cx.id);
+      const title = live ? "월별 매매 실거래 평균" : presetExample ? "참고 시세 추이" : "연도별 등록 시세 추이";
+      document.getElementById("yearly-chart-title").textContent = `${cx.shortName} ${title}${live ? "" : ` (${cx.repPyung}평 기준)`}`;
+      document.getElementById("yearly-chart-sub").textContent = live
+        ? "국토교통부 신고자료 · 확인된 매매 거래의 월별 평균 (억원)"
+        : presetExample ? "앱의 시세 예시와 입력 호가 (억원)" : "앱에 등록된 시세와 입력 호가 (억원)";
+      const year = new Date().getFullYear();
+      const span = state.priceRange === "5y" ? 5 : state.priceRange === "3y" ? 3 : 0;
+      const filtered = span ? history.filter(d => Number(d.year) >= year - span + 1) : history;
+      const canvas = document.getElementById("yearlyPriceChart");
+      const empty = document.getElementById("price-history-empty");
+      if (yearlyChart) {
+        yearlyChart.destroy();
+        yearlyChart = null;
+      }
+      const ready = filtered.length > 0 && typeof Chart !== "undefined";
+      canvas.classList.toggle("hidden", !ready);
+      empty.classList.toggle("hidden", ready);
+      empty.classList.toggle("grid", !ready);
+      if (!ready) {
+        empty.textContent = filtered.length ? "차트를 불러오지 못했습니다." : "선택 기간에 표시할 값이 없습니다.";
+        return;
+      }
+      const labels = filtered.map(d => d.label || String(d.year));
       const values = filtered.map(d => d.price);
       const askingLine = filtered.map(() => state.askingPrice);
 
-      if (yearlyChart) yearlyChart.destroy();
-      yearlyChart = new Chart(ctx, {
+      yearlyChart = new Chart(canvas.getContext("2d"), {
         type: "line",
         data: {
           labels,
           datasets: [
             {
-              label: `${cx.shortName} 시세 (억원)`,
+              label: `${cx.shortName} ${live ? "실거래 평균" : "참고 시세"} (억원)`,
               data: values,
               borderColor: "#2563eb",
               backgroundColor: "rgba(37, 99, 235, 0.10)",
@@ -2937,8 +3035,11 @@
 
     function renderTransactionsTable() {
       const cx = getActiveComplex();
-      document.getElementById("tx-table-title").textContent = `${cx.name} 최근 실거래가 내역 (국토교통부 신고 기준)`;
-      let list = [...cx.transactions];
+      document.getElementById("tx-table-title").textContent = `${cx.name} 실거래 내역`;
+      document.getElementById("price-tx-source").textContent = liveMarket.has(cx.id)
+        ? `국토교통부 매매 신고자료 · 수집 ${liveMarketDate} · 직접 입력 포함`
+        : `공공 실거래 자료 미수신 · ${generatedComplexIds.has(cx.id) ? "직접 입력만 표시" : "앱 기본 등록값과 직접 입력을 표시"}`;
+      let list = priceTransactions(cx);
       if (state.txPyungFilter !== "ALL") {
         list = list.filter(t => t.pyungGroup === state.txPyungFilter);
       }
@@ -2958,7 +3059,7 @@
           <tr class="hover:bg-slate-50/80 transition">
             <td class="py-2.5 px-3 font-medium text-slate-700">${t.date}</td>
             <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-blue-50 text-blue-700">${t.type}</span></td>
-            <td class="py-2.5 px-3 text-slate-600">${t.dong}</td>
+            <td class="py-2.5 px-3 text-slate-600">${t.dong}${t.source === "manual" ? " (직접 입력)" : ""}</td>
             <td class="py-2.5 px-3 text-slate-600">${t.floor}층</td>
             <td class="py-2.5 px-3 text-right font-bold text-slate-900">${t.price.toFixed(2)}억</td>
             <td class="py-2.5 px-3 text-right text-slate-500">${pyungPrice.toLocaleString()}만</td>
@@ -2969,10 +3070,15 @@
 
     function renderPage2() {
       renderPriceKPIs();
-      renderYearlyChart();
-      renderRivalChart();
-      renderGaeumBarChart();
       renderTransactionsTable();
+      renderYearlyChart();
+      const showGaeum = GAEUM_PYUNG_RANK.some(d => d.id === getActiveComplex().id);
+      document.getElementById("gaeum-rival-panel").classList.toggle("hidden", !showGaeum);
+      document.getElementById("gaeum-price-panel").classList.toggle("hidden", !showGaeum);
+      if (showGaeum && typeof Chart !== "undefined") {
+        renderRivalChart();
+        renderGaeumBarChart();
+      }
     }
 
     // ==================== 8. RENDERING PAGE 3 (관심 매물 노트 & 부동산 가격 평가) ====================
@@ -3195,8 +3301,8 @@
 
     function switchPage(page) {
       state.activePage = page;
-      const pages = { unit: "page-unit", location: "page-location", price: "page-price", favorites: "page-favorites" };
-      const tabs = { unit: "tab-page1", location: "tab-page4", price: "tab-page2", favorites: "tab-page3" };
+      const pages = { unit: "page-unit", location: "page-location", price: "page-price", favorites: "page-favorites", school: "page-school" };
+      const tabs = { unit: "tab-page1", location: "tab-page4", price: "tab-page2", favorites: "tab-page3", school: "tab-page5" };
 
       Object.keys(pages).forEach(k => {
         const sec = document.getElementById(pages[k]);
@@ -3225,6 +3331,8 @@
         renderPage2();
       } else if (page === "favorites") {
         renderPage3();
+      } else if (page === "school") {
+        renderSchoolPage();
       }
     }
 
@@ -3268,6 +3376,7 @@
     function bindEvents() {
       document.getElementById("tab-page1").addEventListener("click", () => switchPage("unit"));
       document.getElementById("tab-page4").addEventListener("click", () => switchPage("location"));
+      document.getElementById("tab-page5").addEventListener("click", () => switchPage("school"));
       document.getElementById("tab-page2").addEventListener("click", () => switchPage("price"));
       document.getElementById("tab-page3").addEventListener("click", () => switchPage("favorites"));
 
@@ -3284,10 +3393,13 @@
         const bm = cx.benchmarks[cx.repPyung] || cx.benchmarks[bmKeys[0]];
         state.askingPrice = bm ? bm.sale : 7.5;
         state.memo = "";
+        state.txPyungFilter = "ALL";
+        document.getElementById("tx-pyung-filter").value = "ALL";
         syncFormInputs();
         if (state.activePage === "unit") renderPage1();
         else if (state.activePage === "location") { renderComplexSelector(); renderPageLocation(); }
         else if (state.activePage === "price") { renderComplexSelector(); renderPage2(); }
+        else if (state.activePage === "school") { renderComplexSelector(); renderSchoolPage(); }
         else { renderComplexSelector(); renderPage3(); }
         showToast(`${cx.name} 데이터를 불러왔습니다.`);
       });
@@ -3483,7 +3595,7 @@
         const floor = parseInt(document.getElementById("new-tx-floor").value, 10) || 10;
         const price = parseFloat(document.getElementById("new-tx-price").value);
         if (!price || price <= 0) { showToast("거래가(억원)를 입력해 주세요."); return; }
-        cx.transactions.unshift({ date, pyungGroup, type, pyungNum, dong, floor, price });
+        cx.transactions.unshift({ date, pyungGroup, type, pyungNum, dong, floor, price, source: "manual" });
         persistState();
         renderTransactionsTable();
         document.getElementById("new-tx-price").value = "";
@@ -3493,7 +3605,7 @@
       document.getElementById("btn-export-csv").addEventListener("click", () => {
         const cx = getActiveComplex();
         const header = "단지명,계약일,평형타입,동,층,실거래가(억원)\n";
-        const rows = cx.transactions.map(t => `${cx.name},${t.date},${t.type},${t.dong},${t.floor},${t.price}`).join("\n");
+        const rows = priceTransactions(cx).map(t => `${cx.name},${t.date},${t.type},${t.dong},${t.floor},${t.price}`).join("\n");
         const blob = new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -3577,6 +3689,18 @@
 
 
     // ==================== 10. CLOUDFLARE AUTO-SYNC LOADER (성산구·의창구) ====================
+    function liveMarketComplexId(key, live) {
+      if (Object.hasOwn(state.complexes, key)) return key;
+      const name = locationName(String(live.name || "").split("(")[0]);
+      if (!name) return null;
+      const district = (live.district || live.address || "").match(/(성산구|의창구)/)?.[1];
+      const matches = Object.values(DEFAULT_COMPLEXES).filter(cx => {
+        if (district && !String(cx.district || cx.address).includes(district)) return false;
+        return [cx.name, locationCatalog(cx)?.name].some(value => locationName(value) === name);
+      });
+      return matches.length === 1 ? matches[0].id : null;
+    }
+
     async function loadLiveCloudflareData() {
       try {
         const res = await fetch("./data/changwon_live.json", { cache: "no-store" });
@@ -3584,6 +3708,7 @@
         const payload = await res.json();
         if (!payload || !payload.complexes) return;
         let added = 0;
+        liveMarketDate = typeof payload.updatedAt === "string" ? payload.updatedAt : "";
         const KNOWN_PARKING = {
           "창원더샵센트럴파크1단지": "1.40대 (543대)",
           "창원더샵센트럴파크2단지": "1.46대 (917대)",
@@ -3593,29 +3718,26 @@
           "창원자이시그니처": "1.59대 (1,250대)",
           "창원자이": "2.00대 (272대)"
         };
-        Object.keys(payload.complexes).forEach(k => {
-          const liveItem = payload.complexes[k];
+        Object.entries(payload.complexes).forEach(([k, liveItem]) => {
+          if (!Array.isArray(liveItem?.transactions) || !liveItem.transactions.length) return;
+          const matchedId = liveMarketComplexId(k, liveItem);
+          liveMarket.set(matchedId || k, liveItem);
+          if (matchedId) return;
           const cleanName = (liveItem.name || "").replace(/\s+/g, "");
           if (!liveItem.parking || liveItem.parking === "단지 정보 참조") {
             const matchedKey = Object.keys(KNOWN_PARKING).find(kn => cleanName.includes(kn));
             liveItem.parking = matchedKey ? KNOWN_PARKING[matchedKey] : "미등록 (클릭해 수정)";
           }
           if (!state.complexes[k]) {
-            state.complexes[k] = liveItem;
+            // Keep the official rows separate so edited notes survive data refreshes.
+            state.complexes[k] = { ...liveItem, transactions: [] };
             added++;
-          } else {
-            // Update existing complex's transactions & recent price with fresh API data
-            const live = payload.complexes[k];
-            if (Array.isArray(live.transactions) && live.transactions.length) {
-              state.complexes[k].transactions = live.transactions;
-              state.complexes[k].recentTxLabel = live.recentTxLabel || state.complexes[k].recentTxLabel;
-              state.complexes[k].recentTxSub = live.recentTxSub || state.complexes[k].recentTxSub;
-            }
           }
         });
         renderComplexSelector();
         if (state.activePage === "unit") renderPage1();
         else if (state.activePage === "price") renderPage2();
+        else if (state.activePage === "school") renderSchoolPage();
         if (added > 0) {
           showToast(`성산구·의창구 최신 데이터(${payload.updatedAt || "오늘"}) ${added}개 단지 자동 반영`);
         }
@@ -3630,6 +3752,7 @@
       initThreeSunScene();
       bindEvents();
       bindLocEvents();
+      bindSchoolEvents();
       renderPage1();
       syncFormInputs();
       if (window.lucide) lucide.createIcons();

@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 
 API_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade"
-SERVICE_KEY = os.environ.get("DATA_GO_KR_KEY", "").strip()
+SERVICE_KEY = urllib.parse.unquote(os.environ.get("DATA_GO_KR_KEY", "").strip())
 
 # 창원시 성산구(48123), 의창구(48121) 법정동코드 5자리
 DISTRICTS = {
@@ -33,25 +33,40 @@ def get_recent_months(count=12):
             y -= 1
     return months
 
-def fetch_month(lawd_cd, deal_ymd):
+def fetch_page(lawd_cd, deal_ymd, page):
     params = urllib.parse.urlencode({
-        "serviceKey": SERVICE_KEY,
-        "LAWD_CD": lawd_cd,
-        "DEAL_YMD": deal_ymd,
-        "numOfRows": 1000,
-        "pageNo": 1,
+        "serviceKey": SERVICE_KEY, "LAWD_CD": lawd_cd, "DEAL_YMD": deal_ymd,
+        "numOfRows": 1000, "pageNo": page,
     })
-    req = urllib.request.Request(f"{API_URL}?{params}", headers={"User-Agent": "ChangwonAptBot/1.0"})
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        raw = resp.read()
-    root = ET.fromstring(raw)
+    req = urllib.request.Request(f"{API_URL}?{params}", headers={"User-Agent": "ChangwonAptBot/1.1"})
+    with urllib.request.urlopen(req, timeout=25) as resp:
+        root = ET.fromstring(resp.read())
+    code = (root.findtext("./header/resultCode") or root.findtext(".//returnReasonCode") or "").strip()
+    if code not in {"0", "00", "000"}:
+        # Only the response code is logged. URLs can contain the API key.
+        label = code if code.isdecimal() and len(code) <= 5 else "응답 형식 불일치"
+        raise ValueError(f"국토교통부 API 결과 코드 {label}")
+    body = root.find("body")
+    if body is None:
+        raise ValueError("국토교통부 API 응답 본문 누락")
+    return body
+
+def fetch_month(lawd_cd, deal_ymd):
+    body = fetch_page(lawd_cd, deal_ymd, 1)
+    total = int(body.findtext("totalCount") or 0)
+    page_size = int(body.findtext("numOfRows") or 1000)
+    records = body.findall("./items/item")
+    for page in range(2, (total + page_size - 1) // page_size + 1):
+        records.extend(fetch_page(lawd_cd, deal_ymd, page).findall("./items/item"))
+    if len(records) < total:
+        raise ValueError("국토교통부 API 페이지 누락")
     items = []
-    for item in root.findall(".//item"):
+    for item in records:
         def txt(tag):
             el = item.find(tag)
             return el.text.strip() if el is not None and el.text else ""
         # 해제된 거래 제외
-        if txt("cdealType"):
+        if txt("cdealType") not in {"", "-", "N"} or txt("cdealDay") not in {"", "-"}:
             continue
         apt_nm = txt("aptNm")
         umd_nm = txt("umdNm")
@@ -74,6 +89,7 @@ def fetch_month(lawd_cd, deal_ymd):
             "area": round(exclu, 2),
             "pyungNum": pyung,
             "floor": floor,
+            "dong": txt("aptDong") or "미공개",
             "price": price_eok,
             "buildYear": build_yr,
         })
@@ -140,7 +156,7 @@ def build_complex_object(key, records):
             "pyungGroup": pg,
             "type": f"{r['pyungNum']}평 ({int(r['area'])})",
             "pyungNum": r["pyungNum"],
-            "dong": "실거래",
+            "dong": r["dong"],
             "floor": r["floor"],
             "price": r["price"],
         })
@@ -191,6 +207,7 @@ def main():
     if not SERVICE_KEY:
         raise SystemExit("환경변수 DATA_GO_KR_KEY 가 설정되지 않았습니다.")
     grouped = defaultdict(list)
+    failed = []
     for lawd_cd in DISTRICTS:
         for ym in get_recent_months(12):
             try:
@@ -199,13 +216,20 @@ def main():
                     k = f"{lawd_cd}_{r['umd']}_{r['aptNm']}".replace(" ", "_")
                     grouped[k].append(r)
             except Exception as e:
-                print(f"[WARN] {lawd_cd} {ym}: {e}")
+                message = str(e) if isinstance(e, ValueError) and str(e).startswith("국토교통부 API") else type(e).__name__
+                print(f"[WARN] {lawd_cd} {ym}: {message}")
+                failed.append((lawd_cd, ym))
+
+    if failed:
+        raise SystemExit(f"실거래가 수집 실패 {len(failed)}건. 기존 JSON을 유지합니다.")
 
     # 최근 1년 거래 3건 이상인 주요 단지만 추려 JSON 생성 (용량 최적화)
     complexes = {}
     for k, recs in grouped.items():
         if len(recs) >= 3:
             complexes[k] = build_complex_object(k, recs)
+    if not complexes:
+        raise SystemExit("등록할 실거래 자료가 0건입니다. 기존 JSON을 유지합니다.")
 
     out = {
         "updatedAt": datetime.date.today().isoformat(),
