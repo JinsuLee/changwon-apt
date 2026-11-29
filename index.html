@@ -10,6 +10,20 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="./location-footprints.js"></script>
+  <script src="./location-map.js"></script>
+  <style>
+    #loc-3d-wrap { isolation: isolate; }
+    #loc-dong-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+    .location-label { position: absolute; transform: translate(-50%, -112%); pointer-events: auto; white-space: nowrap; padding: 4px 7px; border-radius: 6px; border: 1px solid #ffffff80; background: #172235e8; color: #fff; font-size: 11px; font-weight: 700; box-shadow: 0 2px 6px #10213b50; }
+    .location-label-selected { z-index: 1; background: #145ad9; border-color: white; padding: 5px 8px; font-size: 12px; }
+    .location-label-selected::after { content: ""; position: absolute; top: 100%; left: calc(50% - 4px); border: 4px solid transparent; border-top-color: #145ad9; }
+    .location-label[hidden], #page-location button[hidden] { display: none; }
+    .location-dong { padding: 4px 10px; border-radius: 8px; background: #f1f5f9; color: #334155; font-size: 12px; font-weight: 700; }
+    #page-location button[aria-pressed="true"] { background: #1d4ed8; color: white; }
+    #page-location button[aria-pressed="false"]:not(.location-dong) { background: #f1f5f9; color: #334155; }
+    #page-location button:disabled { opacity: .5; cursor: default; }
+  </style>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap');
     body {
@@ -370,22 +384,22 @@
 
           <!-- View Mode, Style & North Reset Controls -->
           <div class="flex flex-wrap items-center gap-1.5">
-            <button id="btn-loc-3d" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-sm transition inline-flex items-center gap-1">
+            <button id="btn-loc-3d" type="button" aria-pressed="true" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-sm transition inline-flex items-center gap-1">
               <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
               단지 3D 상세
             </button>
-            <button id="btn-loc-focus" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition inline-flex items-center gap-1">
+            <button id="btn-loc-focus" type="button" disabled class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition inline-flex items-center gap-1">
               <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
               매물 확대
             </button>
-            <button id="btn-loc-top" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition inline-flex items-center gap-1">
+            <button id="btn-loc-top" type="button" aria-pressed="false" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition inline-flex items-center gap-1">
               <i data-lucide="map" class="w-3.5 h-3.5"></i>
               탑 뷰 (2D)
             </button>
-            <button id="btn-loc-style-vec" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm transition">
+            <button id="btn-loc-style-vec" type="button" aria-pressed="true" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm transition">
               실제 지도 배경
             </button>
-            <button id="btn-loc-style-sat" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            <button id="btn-loc-style-sat" type="button" aria-pressed="false" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
               실제 위성 배경
             </button>
             <button id="btn-loc-rot-left" type="button" title="왼쪽 회전" class="px-2 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">↺</button>
@@ -421,8 +435,8 @@
         <!-- 3D Map Viewport -->
         <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="relative w-full h-[460px] sm:h-[540px] bg-slate-100 select-none" id="loc-3d-wrap">
-            <!-- Unified MapLibre GL JS Real 3D Surrounding Map + Three.js Detailed Complex Model -->
             <div id="loc-3d-canvas" class="w-full h-full cursor-grab active:cursor-grabbing" style="touch-action:none;"></div>
+            <div id="loc-dong-labels"></div>
 
             <!-- Live Rotating Compass Overlay -->
             <div class="absolute top-3 left-3 z-10 flex items-center gap-2 bg-slate-950/80 backdrop-blur text-white px-3 py-2 rounded-xl border border-white/15 shadow-lg pointer-events-none">
@@ -453,9 +467,9 @@
             <!-- Legend Overlay -->
             <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 bg-slate-950/75 backdrop-blur text-white text-[11px] px-3 py-2 rounded-xl border border-white/10 pointer-events-none">
               <div class="flex flex-wrap items-center gap-3">
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block shadow"></span>선택 매물(층·라인)</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-sky-100 border border-blue-400 inline-block"></span>선택 동 실제 건물</span>
-                <span id="loc-geocode-status" class="text-[10px] text-emerald-300 font-semibold">실제 OpenStreetMap 3D 지도 연동</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block shadow"></span>선택 세대</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-sky-100 border border-blue-400 inline-block"></span>아파트 동</span>
+                <span id="loc-geocode-status" role="status" class="text-[10px] text-emerald-300 font-semibold">실제 OpenStreetMap 3D 지도 연동</span>
               </div>
               <span class="text-[10px] text-slate-300">드래그: 화면 회전/이동 (매물 위치 고정) · 핀치/휠: 확대·축소</span>
             </div>
@@ -467,9 +481,20 @@
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
             <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
               <i data-lucide="navigation" class="w-4 h-4 text-blue-600"></i>
-              선택 매물 위치 · 조망 분석
+              선택 매물 위치 · 조망 방향
             </h3>
-            <div id="loc-unit-analysis" class="space-y-2 text-xs text-slate-700"></div>
+            <dl class="space-y-2 text-xs text-slate-700">
+              <div class="flex justify-between gap-3"><dt>매물</dt><dd id="loc-analysis-unit" class="font-bold"></dd></div>
+              <div class="flex justify-between gap-3"><dt>층수</dt><dd id="loc-analysis-floor" class="font-bold"></dd></div>
+              <div class="flex justify-between gap-3"><dt>호라인 · 향</dt><dd id="loc-analysis-line" class="font-bold"></dd></div>
+            </dl>
+            <div class="flex flex-wrap gap-1.5">
+              <button id="btn-loc-direction" type="button" aria-pressed="false" disabled class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-xs font-semibold">조망 방향</button>
+              <button id="btn-loc-calibrate" type="button" disabled class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-800 text-xs font-semibold">호라인 위치 지정</button>
+              <button id="btn-loc-uncalibrate" type="button" hidden class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-xs font-semibold">지정 위치 초기화</button>
+            </div>
+            <p id="loc-position-note" class="text-xs font-semibold text-slate-700"></p>
+            <p class="text-[11px] text-slate-500">호라인 위치는 단지 배치도와 대조해 이 브라우저에 저장할 수 있습니다. 조망 방향은 앱에 등록된 향을 기준으로 표시합니다. 실제 시야와 차폐는 현장에서 확인하세요.</p>
           </div>
 
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
@@ -2478,7 +2503,7 @@
       });
     }
 
-    function jumpToListing(item) {
+    function jumpToListing(item, page = "unit") {
       if (state.complexes[item.complexId]) {
         state.activeComplexId = item.complexId;
       }
@@ -2487,9 +2512,8 @@
       state.dealType = item.deal || "매매";
       state.askingPrice = item.agentPrice || item.price || 7.5;
       state.memo = item.memo || "";
-      switchPage("unit");
       syncFormInputs();
-      renderPage1();
+      switchPage(page);
     }
 
     function renderDongTabs() {
@@ -2994,6 +3018,7 @@
                 <h3 class="text-base sm:text-lg font-bold text-slate-900 mt-1.5">${b.name} ${parsed.normalizedHo}호 <span class="text-sm font-medium text-slate-500">(${lineInfo.type} · ${parsed.floor}층)</span></h3>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-fav-map="${item.id}" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-blue-700 text-xs font-semibold transition">지도 위치</button>
                 <button type="button" data-fav-view="${item.id}" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">3D 보기</button>
                 <button type="button" data-fav-remove="${item.id}" class="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 transition" title="삭제">
                   <i data-lucide="trash-2" class="w-4 h-4"></i>
@@ -3051,6 +3076,13 @@
         btn.addEventListener("click", () => {
           const item = state.savedListings.find(x => x.id === btn.dataset.favView);
           if (item) jumpToListing(item);
+        });
+      });
+
+      container.querySelectorAll("[data-fav-map]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const item = state.savedListings.find(x => x.id === btn.dataset.favMap);
+          if (item) jumpToListing(item, "location");
         });
       });
 
@@ -3156,6 +3188,7 @@
         renderPage1();
         setTimeout(() => window.dispatchEvent(new Event("resize")), 60);
       } else if (page === "location") {
+        renderComplexSelector();
         renderPageLocation();
         setTimeout(() => {
           resizeLoc3D();
@@ -3514,986 +3547,6 @@
       });
     }
 
-
-    // ==================== 9.5. FUSED REAL 3D CITY MAP (MapLibre GL) + DETAILED 3D COMPLEX (Three.js CustomLayer) ====================
-    const locMap = {
-      map: null,
-      realMapStyle: "vector", // "vector" (OpenFreeMap 3D) | "satellite" (ArcGIS World Imagery)
-      viewMode: "3d",         // "3d" | "top"
-      dragMode: "rotate",     // "rotate" (1-finger 360° orbit) | "pan" (map pan)
-      isOrbiting: false,
-      lastOrbitX: 0,
-      lastOrbitY: 0,
-      dongMarkers: [],
-      threeScene: null,
-      threeCamera: null,
-      threeRenderer: null,
-      worldGroup: null,
-      originLngLat: [128.69861, 35.20932],
-      selectedUnitLngLat: [128.69861, 35.20932],
-      selectedDongRotDeg: 0,
-      customLayerId: "threejs-complex-3d"
-    };
-
-    // Verified OpenStreetMap GPS coordinates for Changwon Seongsan-gu & Uichang-gu complexes
-    const CORRECTED_REAL_COORDS = {
-      "thesharp1": { lng: 128.70015, lat: 35.20823 },
-      "thesharp2": { lng: 128.69861, lat: 35.20932 },
-      "thesharp3": { lng: 128.69700, lat: 35.21030 },
-      "xi":        { lng: 128.69468, lat: 35.21012 },
-      "prugio":    { lng: 128.69185, lat: 35.20945 },
-      "unicity1":  { lng: 128.62550, lat: 35.25393 },
-      "unicity2":  { lng: 128.62663, lat: 35.25647 },
-      "unicity3":  { lng: 128.63095, lat: 35.25666 },
-      "unicity4":  { lng: 128.63149, lat: 35.25437 },
-      "atium":     { lng: 128.64114, lat: 35.23576 }
-    };
-
-    const GAEUM_INFO_PRESETS = {
-      "thesharp2": [
-        { tag: "북서측", name: "더샵 3단지 · 원이대로", desc: "북서측으로 3단지(301~305동)와 원이대로·성산구 핵심 간선도로 인접" },
-        { tag: "남동측", name: "더샵 1단지 · 대정로", desc: "대정로 건너 남동측에 1단지(101~104동)와 대단지 브랜드 타운 형성" },
-        { tag: "남서측", name: "가음정지구대 · 우체국 · 가음정시장", desc: "도보권 관공서·전통시장·생활 상권 접근성 우수" },
-        { tag: "동측", name: "가음정로 · 대방천 · 학군", desc: "동측 가음정로·대방천 산책로 및 성주초·남산중 통학권 인접" }
-      ],
-      "thesharp1": [
-        { tag: "북서측", name: "더샵 2단지 · 대정로", desc: "대정로 맞은편 북서측 2단지와 대단지 브랜드 타운 생활권 공유" },
-        { tag: "서측", name: "가음정지구대 · 가음정시장", desc: "관공서·우체국·전통시장 도보 이용 편리" },
-        { tag: "북측", name: "원이대로 · 대정사거리", desc: "성산구 핵심 도로 진입 및 상남동·용호동 접근성 우수" },
-        { tag: "남동측", name: "남산초 · 남산중 생활권", desc: "도보 통학 및 쾌적한 주거 블록 인접" }
-      ],
-      "thesharp3": [
-        { tag: "남동측", name: "더샵 2단지 · 원이대로863번길", desc: "더샵 브랜드 타운 중심축(2단지) 바로 인접" },
-        { tag: "남측", name: "가음정우체국 · 가음정지구대 · 가음정시장", desc: "생활 편의시설 및 전통시장 도보권" },
-        { tag: "북측", name: "원이대로", desc: "성산구 간선도로 및 대중교통(S-BRT) 접근 우수" }
-      ]
-    };
-
-    function getSatelliteStyle() {
-      return {
-        version: 8,
-        sources: {
-          "arcgis-sat": {
-            type: "raster",
-            tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
-            tileSize: 256,
-            maxzoom: 19
-          },
-          "arcgis-labels": {
-            type: "raster",
-            tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"],
-            tileSize: 256,
-            maxzoom: 19
-          }
-        },
-        layers: [
-          { id: "sat-base", type: "raster", source: "arcgis-sat" },
-          { id: "sat-labels", type: "raster", source: "arcgis-labels", paint: { "raster-opacity": 0.9 } }
-        ]
-      };
-    }
-
-    // High-resolution procedural apartment facade texture (Zigbang / Hogangnono 3D look!)
-    function createApartmentFacadeTexture(dongName, maxFloor, isSelectedDong, selFloor, selLine, priceText) {
-      const W = 512, H = 1024;
-      const canvas = document.createElement("canvas");
-      canvas.width = W;
-      canvas.height = H;
-      const ctx = canvas.getContext("2d");
-
-      ctx.fillStyle = isSelectedDong ? "#f8fafc" : "#eef2f6";
-      ctx.fillRect(0, 0, W, H);
-
-      const floors = Math.max(10, maxFloor || 28);
-      const floorH = H / (floors + 1);
-
-      // 1F stone plinth
-      ctx.fillStyle = "#94a3b8";
-      ctx.fillRect(0, H - floorH * 1.15, W, floorH * 1.15);
-      ctx.fillStyle = "#64748b";
-      ctx.fillRect(0, H - floorH * 1.18, W, 4);
-
-      const cols = 4;
-      const colW = W / cols;
-      for (let c = 0; c <= cols; c++) {
-        ctx.fillStyle = c === 2 ? "#cbd5e1" : "#e2e8f0";
-        ctx.fillRect(c * colW - 3, 0, 6, H - floorH);
-      }
-
-      for (let f = 1; f <= floors; f++) {
-        const yBottom = H - floorH * 1.15 - (f - 1) * floorH;
-        const yTop = yBottom - floorH;
-
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, yTop, W, floorH * 0.34);
-        ctx.fillStyle = "#cbd5e1";
-        ctx.fillRect(0, yTop + floorH * 0.34, W, 2);
-
-        for (let line = 1; line <= cols; line++) {
-          const x0 = (line - 1) * colW + 7;
-          const uw = colW - 14;
-          const wy = yTop + floorH * 0.38;
-          const wh = floorH * 0.56;
-          const isThisUnit = isSelectedDong && f === selFloor && line === selLine;
-
-          if (isThisUnit) {
-            ctx.fillStyle = "#2563eb";
-            ctx.fillRect(x0 - 4, yTop + 1, uw + 8, floorH - 2);
-            ctx.strokeStyle = "#93c5fd";
-            ctx.lineWidth = 3;
-            ctx.strokeRect(x0 - 4, yTop + 1, uw + 8, floorH - 2);
-
-            ctx.fillStyle = "#ffffff";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            const fontSize = Math.max(13, Math.min(20, Math.floor(floorH * 0.44)));
-            ctx.font = `bold ${fontSize}px 'Inter', sans-serif`;
-            ctx.fillText(`${f}0${line}호`, x0 + uw / 2, yTop + floorH * 0.36);
-            if (priceText) {
-              ctx.font = `bold ${Math.max(11, fontSize - 2)}px 'Inter', sans-serif`;
-              ctx.fillStyle = "#fef08a";
-              ctx.fillText(priceText, x0 + uw / 2, yTop + floorH * 0.72);
-            }
-          } else {
-            ctx.fillStyle = isSelectedDong ? "#475569" : "#64748b";
-            ctx.fillRect(x0, wy, uw, wh);
-            ctx.fillStyle = "#94a3b8";
-            ctx.fillRect(x0 + uw * 0.33, wy, 2, wh);
-            ctx.fillRect(x0 + uw * 0.66, wy, 2, wh);
-
-            if (isSelectedDong && line === selLine && Math.abs(f - selFloor) <= 8) {
-              ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
-              ctx.fillRect(x0 + 2, wy + 1, uw - 4, wh - 2);
-              ctx.fillStyle = "#e2e8f0";
-              ctx.textAlign = "center";
-              ctx.textBaseline = "middle";
-              ctx.font = `bold ${Math.max(10, Math.min(15, Math.floor(floorH * 0.36)))}px 'Inter', sans-serif`;
-              ctx.fillText(`${f}0${line}호`, x0 + uw / 2, wy + wh / 2);
-            }
-          }
-        }
-      }
-
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.anisotropy = 8;
-      tex.needsUpdate = true;
-      return tex;
-    }
-
-    function syncLocCompassUI() {
-      if (!locMap.map) return;
-      const bearing = locMap.map.getBearing();
-      const pitch = locMap.map.getPitch();
-      const deg = ((Math.round(bearing) % 360) + 360) % 360;
-      const needle = document.getElementById("loc-compass-needle");
-      if (needle) needle.style.transform = `rotate(${-bearing}deg)`;
-      const bearingEl = document.getElementById("loc-bearing-text");
-      if (bearingEl) {
-        bearingEl.textContent = deg === 0 ? "북쪽 위 고정 (0°)" : `회전 ${deg}° · 기울기 ${Math.round(pitch)}°`;
-      }
-      const viewEl = document.getElementById("loc-view-label");
-      if (viewEl) {
-        viewEl.textContent = pitch < 12 ? "탑 뷰 (2D 지도)" : "실제 주변 + 단지 3D";
-      }
-    }
-
-    function clearDongMarkers() {
-      locMap.dongMarkers.forEach(m => m.remove());
-      locMap.dongMarkers = [];
-    }
-
-    // Measure centroid & real area (m^2) of a real OSM building polygon
-    function measureRealBuildingPolygon(ring, origLng, origLat) {
-      if (!ring || ring.length < 3) return null;
-      const closed = (ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]);
-      const n = closed ? ring.length - 1 : ring.length;
-      if (n < 3) return null;
-      const closedRing = closed ? ring : [...ring, ring[0]];
-      let sx = 0, sy = 0;
-      for (let i = 0; i < n; i++) { sx += closedRing[i][0]; sy += closedRing[i][1]; }
-      const cxLng = sx / n, cyLat = sy / n;
-
-      const mLat = 111320;
-      const mLng = 111320 * Math.cos(origLat * Math.PI / 180);
-      let area2 = 0;
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n;
-        const x1 = (closedRing[i][0] - cxLng) * mLng, y1 = (closedRing[i][1] - cyLat) * mLat;
-        const x2 = (closedRing[j][0] - cxLng) * mLng, y2 = (closedRing[j][1] - cyLat) * mLat;
-        area2 += x1 * y2 - x2 * y1;
-      }
-      const areaM2 = Math.abs(area2) * 0.5;
-      const relX = (cxLng - origLng) * mLng;
-      const relZ = -(cyLat - origLat) * mLat;
-
-      return {
-        lng: cxLng,
-        lat: cyLat,
-        areaM2,
-        distM: Math.hypot(relX, relZ),
-        poly: [closedRing]
-      };
-    }
-
-    function pointInRing(lng, lat, ring) {
-      let inside = false;
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const xi = ring[i][0], yi = ring[i][1];
-        const xj = ring[j][0], yj = ring[j][1];
-        const intersect = ((yi > lat) !== (yj > lat)) && (lng < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
-        if (intersect) inside = !inside;
-      }
-      return inside;
-    }
-
-    function extractDongNumFromTags(tags) {
-      if (!tags) return null;
-      const raw = [tags["name:ko"], tags.name, tags["addr:housename"], tags.ref].filter(Boolean).join(" ");
-      if (!raw) return null;
-      const m1 = raw.match(/(?:^|\s)(\d{3,4})\s*동(?:\s|$)/);
-      if (m1) return m1[1];
-      const m2 = raw.match(/^(\d{3,4})$/);
-      if (m2) return m2[1];
-      const m3 = raw.match(/(\d{3})\s*동/);
-      if (m3) return m3[1];
-      return null;
-    }
-
-    function normalizeComplexMatchText(s) {
-      return (s || "").replace(/\s+/g, "").replace(/아파트|창원시|성산구|의창구/g, "").toLowerCase();
-    }
-
-    // Fetch EXACT real OSM building shapes & dong numbers via Overpass API (with mirror fallback)
-    async function fetchRealComplexBuildingsOSM(cx, origLng, origLat) {
-      const endpoints = [
-        "https://overpass-api.de/api/interpreter",
-        "https://overpass.kumi.systems/api/interpreter"
-      ];
-      const radiusBld = cx.dongCount >= 16 ? 340 : 250;
-      const query = `[out:json][timeout:10];(way["landuse"="residential"](around:260,${origLat},${origLng});way["building"](around:${radiusBld},${origLat},${origLng}););out body geom;`;
-
-      let data = null;
-      for (const ep of endpoints) {
-        try {
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 8500);
-          const res = await fetch(ep, {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-            body: "data=" + encodeURIComponent(query),
-            signal: ctrl.signal
-          });
-          clearTimeout(timer);
-          if (res.ok) {
-            data = await res.json();
-            if (data && Array.isArray(data.elements) && data.elements.length > 0) break;
-          }
-        } catch (e) {}
-      }
-      if (!data || !Array.isArray(data.elements)) return null;
-
-      const resAreas = [];
-      const bldPolys = [];
-      const cxKeyNorm = normalizeComplexMatchText(cx.shortName || cx.name);
-      const cxNameNorm = normalizeComplexMatchText(cx.name);
-
-      data.elements.forEach(el => {
-        if (el.type !== "way" || !Array.isArray(el.geometry) || el.geometry.length < 3) return;
-        const ring = el.geometry.map(pt => [pt.lon, pt.lat]);
-        const tags = el.tags || {};
-        if (tags.landuse === "residential") {
-          const m = measureRealBuildingPolygon(ring, origLng, origLat);
-          if (m && m.areaM2 > 1500) {
-            const nm = normalizeComplexMatchText(tags["name:ko"] || tags.name || "");
-            const containsOrigin = pointInRing(origLng, origLat, m.poly[0]);
-            const nameMatch = nm && (nm.includes(cxKeyNorm) || cxNameNorm.includes(nm));
-            resAreas.push({ ...m, name: tags.name || "", containsOrigin, nameMatch });
-          }
-        } else if (tags.building) {
-          const bType = String(tags.building).toLowerCase();
-          if (["garage", "shed", "roof", "kiosk", "toilets", "hut", "greenhouse", "carport"].includes(bType)) return;
-          const m = measureRealBuildingPolygon(ring, origLng, origLat);
-          if (!m || m.areaM2 < 140) return;
-          const levels = Number(tags["building:levels"] || 0);
-          const height = Number(String(tags.height || "").replace(/[^0-9.]/g, "")) || (levels > 0 ? levels * 3.0 : 0);
-          bldPolys.push({
-            ...m,
-            osmDong: extractDongNumFromTags(tags),
-            osmLevels: levels,
-            osmHeight: height,
-            osmName: tags["name:ko"] || tags.name || ""
-          });
-        }
-      });
-
-      if (bldPolys.length === 0) return null;
-
-      let boundary = resAreas.find(a => a.nameMatch && a.containsOrigin)
-        || resAreas.find(a => a.nameMatch)
-        || resAreas.find(a => a.containsOrigin);
-
-      const centerLng = boundary ? boundary.lng : origLng;
-      const centerLat = boundary ? boundary.lat : origLat;
-
-      let inside = boundary
-        ? bldPolys.filter(b => pointInRing(b.lng, b.lat, boundary.poly[0]))
-        : [];
-
-      if (inside.length < 2) {
-        const mLat = 111320, mLng = 111320 * Math.cos(centerLat * Math.PI / 180);
-        const siblingIds = ["thesharp1", "thesharp2", "thesharp3", "unicity1", "unicity2", "unicity3", "unicity4"];
-        const others = siblingIds.filter(id => id !== cx.id && CORRECTED_REAL_COORDS[id]).map(id => CORRECTED_REAL_COORDS[id]);
-        const maxR = cx.dongCount >= 12 ? 220 : 145;
-        inside = bldPolys.filter(b => {
-          const d = Math.hypot((b.lng - centerLng) * mLng, (b.lat - centerLat) * mLat);
-          if (d > maxR) return false;
-          if (others.some(sc => Math.hypot((b.lng - sc.lng) * mLng, (b.lat - sc.lat) * mLat) < d - 5)) return false;
-          return true;
-        });
-      }
-
-      if (inside.length === 0) return null;
-
-      const aptTowers = inside.filter(b => b.osmDong || b.areaM2 >= 240 || b.osmLevels >= 5);
-      const finalBuildings = aptTowers.length >= 2 ? aptTowers : inside;
-
-      return mapBuildingsToDongs(cx, finalBuildings, centerLng, centerLat, "overpass");
-    }
-
-    // Map real building polygons to dong keys (exact OSM dong tag first, then spatial fallback)
-    function mapBuildingsToDongs(cx, candidates, centerLng, centerLat, sourceTag) {
-      const bKeys = Object.keys(cx.buildings);
-      const result = {};
-      const used = new Set();
-
-      candidates.forEach((cand, idx) => {
-        if (cand.osmDong && cx.buildings[cand.osmDong] && !result[cand.osmDong]) {
-          result[cand.osmDong] = { ...cand, displayDong: cand.osmDong };
-          used.add(idx);
-        }
-      });
-
-      const extraDongs = [];
-      candidates.forEach((cand, idx) => {
-        if (!used.has(idx) && cand.osmDong) {
-          extraDongs.push({ ...cand, displayDong: cand.osmDong });
-          used.add(idx);
-        }
-      });
-
-      const remainingKeys = bKeys.filter(dk => !result[dk]);
-      const remainingCands = candidates.filter((_, idx) => !used.has(idx));
-      if (remainingKeys.length > 0 && remainingCands.length > 0) {
-        const mLat = 111320, mLng = 111320 * Math.cos(centerLat * Math.PI / 180);
-        remainingCands.sort((a, b) =>
-          Math.hypot((a.lng - centerLng) * mLng, (a.lat - centerLat) * mLat) -
-          Math.hypot((b.lng - centerLng) * mLng, (b.lat - centerLat) * mLat)
-        );
-        const picked = remainingCands.slice(0, Math.min(remainingCands.length, remainingKeys.length));
-        const sortedByLat = [...picked].sort((a, b) => a.lat - b.lat);
-        const splitIdx = Math.ceil(picked.length / 2);
-        const southRow = sortedByLat.slice(0, splitIdx).sort((a, b) => a.lng - b.lng);
-        const northRow = sortedByLat.slice(splitIdx).sort((a, b) => a.lng - b.lng);
-        const ordered = [...southRow, ...northRow];
-        remainingKeys.forEach((dk, i) => {
-          if (ordered[i]) result[dk] = { ...ordered[i], displayDong: dk };
-        });
-      }
-
-      return {
-        byDong: result,
-        extraBuildings: extraDongs,
-        centerLng,
-        centerLat,
-        source: sourceTag,
-        totalCount: Object.keys(result).length + extraDongs.length
-      };
-    }
-
-    // Fallback: extract real building footprints from OpenFreeMap tiles AFTER map has moved to target complex
-    function extractExactDongFootprintsFromTiles(cx, origLng, origLat) {
-      const map = locMap.map;
-      if (!map || !map.isStyleLoaded()) return null;
-      let feats = [];
-      try {
-        feats = map.querySourceFeatures("openmaptiles", { sourceLayer: "building" }) || [];
-      } catch (e) {
-        return null;
-      }
-
-      const mLat = 111320, mLng = 111320 * Math.cos(origLat * Math.PI / 180);
-      const siblingIds = ["thesharp1", "thesharp2", "thesharp3", "unicity1", "unicity2", "unicity3", "unicity4"];
-      const isSibling = siblingIds.includes(cx.id);
-      const maxRadiusM = isSibling ? 140 : (cx.dongCount >= 12 ? 210 : 160);
-      const otherSiblings = isSibling
-        ? siblingIds.filter(id => id !== cx.id && CORRECTED_REAL_COORDS[id]).map(id => CORRECTED_REAL_COORDS[id])
-        : [];
-
-      const raw = [];
-      feats.forEach(f => {
-        if (!f.geometry) return;
-        let ring = null;
-        if (f.geometry.type === "Polygon") ring = f.geometry.coordinates[0];
-        else if (f.geometry.type === "MultiPolygon") ring = f.geometry.coordinates[0][0];
-        if (!ring || ring.length < 4) return;
-
-        const m = measureRealBuildingPolygon(ring, origLng, origLat);
-        if (!m || m.areaM2 < 200 || m.distM > maxRadiusM) return;
-
-        if (otherSiblings.length > 0) {
-          const closerToOther = otherSiblings.some(sc => {
-            const dOther = Math.hypot((m.lng - sc.lng) * mLng, (m.lat - sc.lat) * mLat);
-            return dOther < m.distM - 4;
-          });
-          if (closerToOther) return;
-        }
-        const props = f.properties || {};
-        m.osmHeight = Number(props.render_height || props.height || 0);
-        raw.push(m);
-      });
-
-      if (raw.length === 0) return null;
-
-      raw.sort((a, b) => b.areaM2 - a.areaM2);
-      const unique = [];
-      raw.forEach(cand => {
-        const dup = unique.some(u => Math.hypot((u.lng - cand.lng) * mLng, (u.lat - cand.lat) * mLat) < 22);
-        if (!dup) unique.push(cand);
-      });
-
-      const towers = unique.filter(u => u.areaM2 >= 250 && (u.osmHeight === 0 || u.osmHeight >= 18));
-      const pool = towers.length >= Math.min(4, Object.keys(cx.buildings).length) ? towers : unique;
-      return mapBuildingsToDongs(cx, pool, origLng, origLat, "tiles");
-    }
-
-    function ensureSilhouetteLayers() {
-      const map = locMap.map;
-      if (!map || !map.isStyleLoaded()) return;
-
-      try {
-        if (map.getLayer("building-3d")) {
-          map.setPaintProperty("building-3d", "fill-extrusion-opacity", 0.45);
-        }
-      } catch (e) {}
-
-      if (!map.getSource("cx-dongs-other")) {
-        map.addSource("cx-dongs-other", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-        map.addLayer({
-          id: "cx-dongs-other-layer",
-          type: "fill-extrusion",
-          source: "cx-dongs-other",
-          paint: {
-            "fill-extrusion-color": "#f8fafc",
-            "fill-extrusion-height": ["get", "height"],
-            "fill-extrusion-base": 0,
-            "fill-extrusion-opacity": 0.95
-          }
-        });
-      }
-
-      if (!map.getSource("cx-dong-selected")) {
-        map.addSource("cx-dong-selected", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-        map.addLayer({
-          id: "cx-dong-selected-layer",
-          type: "fill-extrusion",
-          source: "cx-dong-selected",
-          paint: {
-            "fill-extrusion-color": "#93c5fd",
-            "fill-extrusion-height": ["get", "height"],
-            "fill-extrusion-base": 0,
-            "fill-extrusion-opacity": 0.97
-          }
-        });
-      }
-
-      if (!map.getSource("cx-unit-floor-band")) {
-        map.addSource("cx-unit-floor-band", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-        map.addLayer({
-          id: "cx-unit-floor-band-layer",
-          type: "fill-extrusion",
-          source: "cx-unit-floor-band",
-          paint: {
-            "fill-extrusion-color": "#2563eb",
-            "fill-extrusion-height": ["get", "top"],
-            "fill-extrusion-base": ["get", "base"],
-            "fill-extrusion-opacity": 0.99
-          }
-        });
-      }
-    }
-
-    function clearSilhouetteData() {
-      const map = locMap.map;
-      clearDongMarkers();
-      if (!map) return;
-      ["cx-dongs-other", "cx-dong-selected", "cx-unit-floor-band"].forEach(id => {
-        if (map.getSource(id)) {
-          map.getSource(id).setData({ type: "FeatureCollection", features: [] });
-        }
-      });
-    }
-
-    function renderComplexSilhouettesFromData(cx, pack) {
-      const map = locMap.map;
-      if (!map || !map.isStyleLoaded()) return;
-      ensureSilhouetteLayers();
-      clearDongMarkers();
-
-      const bKeys = Object.keys(cx.buildings);
-      const selDong = cx.buildings[state.selectedDong] ? state.selectedDong : bKeys[0];
-      const floor = Math.max(1, Math.min(cx.buildings[selDong].maxFloor, Math.floor(state.selectedHo / 100) || 10));
-
-      const otherFeatures = [];
-      const selDongFeatures = [];
-      const unitBandFeatures = [];
-
-      if (pack && pack.byDong) {
-        bKeys.forEach(dk => {
-          const fm = pack.byDong[dk];
-          if (!fm) return;
-          const b = cx.buildings[dk];
-          const isSel = dk === selDong;
-          const totalH = Math.max(36, fm.osmHeight > 18 ? fm.osmHeight : (b.maxFloor || 27) * 3.0);
-
-          if (isSel) {
-            const floorRatio = Math.max(0.04, Math.min(0.95, (floor - 0.5) / Math.max(1, b.maxFloor || 27)));
-            const bandBase = Math.max(0, totalH * floorRatio - 1.8);
-            const bandTop = Math.min(totalH, bandBase + 4.2);
-
-            selDongFeatures.push({
-              type: "Feature",
-              geometry: { type: "Polygon", coordinates: fm.poly },
-              properties: { height: totalH }
-            });
-            const outsetRing = fm.poly[0].map(([x, y]) => [
-              fm.lng + (x - fm.lng) * 1.038,
-              fm.lat + (y - fm.lat) * 1.038
-            ]);
-            unitBandFeatures.push({
-              type: "Feature",
-              geometry: { type: "Polygon", coordinates: [outsetRing] },
-              properties: { base: bandBase, top: bandTop }
-            });
-            locMap.selectedUnitLngLat = [fm.lng, fm.lat];
-          } else {
-            otherFeatures.push({
-              type: "Feature",
-              geometry: { type: "Polygon", coordinates: fm.poly },
-              properties: { height: totalH }
-            });
-          }
-
-          const badgeEl = document.createElement("button");
-          badgeEl.type = "button";
-          badgeEl.className = "flex flex-col items-center cursor-pointer focus:outline-none";
-          badgeEl.innerHTML = isSel
-            ? `<div class="px-2 py-0.5 rounded-lg bg-blue-600 text-white text-[11px] font-extrabold shadow-lg border-2 border-white whitespace-nowrap">${b.name} ${state.selectedHo}호 (${floor}F)</div>`
-            : `<div class="px-1.5 py-0.5 rounded-md bg-slate-900/85 hover:bg-blue-700 text-white text-[10px] font-bold shadow border border-white/25 whitespace-nowrap">${b.name}</div>`;
-          badgeEl.addEventListener("click", ev => {
-            ev.stopPropagation();
-            if (state.selectedDong !== dk) {
-              state.selectedDong = dk;
-              const nb = cx.buildings[dk];
-              const nf = Math.min(floor, nb.maxFloor);
-              const line = Math.max(1, Math.min(4, (state.selectedHo % 100) || 1));
-              state.selectedHo = nf * 100 + line;
-              renderPageLocation();
-            }
-          });
-          const mk = new maplibregl.Marker({ element: badgeEl, anchor: "bottom" })
-            .setLngLat([fm.lng, fm.lat])
-            .addTo(map);
-          locMap.dongMarkers.push(mk);
-        });
-
-        (pack.extraBuildings || []).forEach(fm => {
-          const totalH = Math.max(36, fm.osmHeight > 18 ? fm.osmHeight : 72);
-          otherFeatures.push({
-            type: "Feature",
-            geometry: { type: "Polygon", coordinates: fm.poly },
-            properties: { height: totalH }
-          });
-          const badgeEl = document.createElement("div");
-          badgeEl.className = "pointer-events-none flex flex-col items-center";
-          badgeEl.innerHTML = `<div class="px-1.5 py-0.5 rounded-md bg-slate-800/75 text-slate-100 text-[10px] font-semibold shadow border border-white/20 whitespace-nowrap">${fm.displayDong}동</div>`;
-          const mk = new maplibregl.Marker({ element: badgeEl, anchor: "bottom" })
-            .setLngLat([fm.lng, fm.lat])
-            .addTo(map);
-          locMap.dongMarkers.push(mk);
-        });
-      }
-
-      if (map.getSource("cx-dongs-other")) {
-        map.getSource("cx-dongs-other").setData({ type: "FeatureCollection", features: otherFeatures });
-      }
-      if (map.getSource("cx-dong-selected")) {
-        map.getSource("cx-dong-selected").setData({ type: "FeatureCollection", features: selDongFeatures });
-      }
-      if (map.getSource("cx-unit-floor-band")) {
-        map.getSource("cx-unit-floor-band").setData({ type: "FeatureCollection", features: unitBandFeatures });
-      }
-
-      const matchedCount = pack ? pack.totalCount : 0;
-      const statusEl = document.getElementById("loc-geocode-status");
-      if (statusEl) {
-        if (matchedCount > 0) {
-          const srcLabel = pack.source === "overpass" ? "OSM 실측 건물" : "3D 지도 실루엣";
-          statusEl.textContent = `${cx.shortName} ${srcLabel} ${matchedCount}개 동 표시 완료`;
-        } else {
-          statusEl.textContent = `${cx.shortName} 실제 건물 모양 불러오는 중...`;
-        }
-      }
-    }
-
-    function rebuildThreeComplexMeshes() {
-      const cx = getActiveComplex();
-      const cached = locMap.realFootprintCache && locMap.realFootprintCache[cx.id];
-      if (cached) {
-        renderComplexSilhouettesFromData(cx, cached);
-      }
-    }
-
-    function attachThreeLayerIfReady() {
-      const map = locMap.map;
-      if (!map || !map.isStyleLoaded()) return;
-      ensureSilhouetteLayers();
-      rebuildThreeComplexMeshes();
-    }
-
-    function initLoc3DScene() {
-      const container = document.getElementById("loc-3d-canvas");
-      if (!container || typeof maplibregl === "undefined" || locMap.map) return;
-
-      const cx = getActiveComplex();
-      const coord = CORRECTED_REAL_COORDS[cx.id] || { lng: 128.69861, lat: 35.20932 };
-      locMap.originLngLat = [coord.lng, coord.lat];
-
-      container.innerHTML = "";
-      const map = new maplibregl.Map({
-        container: "loc-3d-canvas",
-        style: locMap.realMapStyle === "satellite" ? getSatelliteStyle() : "https://tiles.openfreemap.org/styles/liberty",
-        center: locMap.originLngLat,
-        zoom: 17.0,
-        pitch: 56,
-        bearing: 0,
-        antialias: true
-      });
-
-      map.on("load", () => {
-        attachThreeLayerIfReady();
-        syncLocCompassUI();
-      });
-
-      map.on("style.load", () => {
-        attachThreeLayerIfReady();
-      });
-
-      map.on("rotate", syncLocCompassUI);
-      map.on("pitch", syncLocCompassUI);
-
-      map.dragPan.disable();
-      const canvasEl = map.getCanvas();
-      canvasEl.addEventListener("pointerdown", e => {
-        if (locMap.dragMode !== "rotate") return;
-        if (e.pointerType === "touch" && !e.isPrimary) return;
-        locMap.isOrbiting = true;
-        locMap.lastOrbitX = e.clientX;
-        locMap.lastOrbitY = e.clientY;
-      });
-      window.addEventListener("pointermove", e => {
-        if (!locMap.isOrbiting || locMap.dragMode !== "rotate") return;
-        const dx = e.clientX - locMap.lastOrbitX;
-        const dy = e.clientY - locMap.lastOrbitY;
-        locMap.lastOrbitX = e.clientX;
-        locMap.lastOrbitY = e.clientY;
-        map.jumpTo({
-          bearing: map.getBearing() - dx * 0.45,
-          pitch: Math.max(0, Math.min(72, map.getPitch() - dy * 0.35))
-        });
-      });
-      const stopOrbit = () => { locMap.isOrbiting = false; };
-      window.addEventListener("pointerup", stopOrbit);
-      window.addEventListener("pointercancel", stopOrbit);
-
-      locMap.map = map;
-    }
-
-    function resizeLoc3D() {
-      if (locMap.map) locMap.map.resize();
-    }
-
-    async function nominatimChangwonSearch(q) {
-      try {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=3&countrycodes=kr&viewbox=128.52,35.34,128.78,35.14&bounded=1&q=${encodeURIComponent(q)}`;
-        const res = await fetch(url, { headers: { "Accept-Language": "ko" } });
-        if (res.ok) {
-          const arr = await res.json();
-          if (arr && arr.length > 0) {
-            return { lng: parseFloat(arr[0].lon), lat: parseFloat(arr[0].lat) };
-          }
-        }
-      } catch (e) {}
-      return null;
-    }
-
-    async function resolveRealOrigin(cx) {
-      if (CORRECTED_REAL_COORDS[cx.id]) return CORRECTED_REAL_COORDS[cx.id];
-      const queries = [];
-      if (cx.roadAddr) queries.push(cx.roadAddr);
-      queries.push(`${cx.name} 창원`);
-      if (cx.address) queries.push(cx.address.replace(/\(.*?\)/g, "").trim());
-      for (const q of queries) {
-        const hit = await nominatimChangwonSearch(q);
-        if (hit) {
-          CORRECTED_REAL_COORDS[cx.id] = hit;
-          return hit;
-        }
-      }
-      return { lng: 128.69861, lat: 35.20932 };
-    }
-
-    async function renderPageLocation() {
-      const cx = getActiveComplex();
-      const bKeys = Object.keys(cx.buildings);
-      if (!cx.buildings[state.selectedDong]) state.selectedDong = bKeys[0];
-      const b = cx.buildings[state.selectedDong];
-      const floor = Math.max(1, Math.min(b.maxFloor, Math.floor(state.selectedHo / 100) || 10));
-      const line = Math.max(1, Math.min(4, (state.selectedHo % 100) || 1));
-      const lineInfo = b.lines[line] || b.lines[1];
-
-      document.getElementById("loc-unit-badge").textContent = `${b.name} ${state.selectedHo}호 (${floor}/${b.maxFloor}층)`;
-      document.getElementById("loc-dir-badge").textContent = `${lineInfo.dir} · ${lineInfo.bay} ${lineInfo.layout}`;
-      document.getElementById("loc-parking-badge").textContent = `세대당 주차 ${cx.parking || "미등록"}`;
-      document.getElementById("loc-complex-title").textContent = `${cx.name} · 실제 주변 3D 지도 + 단지 상세`;
-      document.getElementById("loc-complex-addr").textContent = `${cx.address} · 실제 건물 모양 그대로 3D 표시 및 동·호수 위치 확인 (북쪽 N↑ 기본 고정)`;
-
-      const pillsEl = document.getElementById("loc-dong-pills");
-      pillsEl.innerHTML = bKeys.map(dk => {
-        const active = dk === state.selectedDong;
-        return `<button type="button" data-loc-dong="${dk}" class="px-2.5 py-1 rounded-lg text-xs font-bold transition ${active ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">${cx.buildings[dk].name}</button>`;
-      }).join("");
-      pillsEl.querySelectorAll("[data-loc-dong]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          state.selectedDong = btn.getAttribute("data-loc-dong");
-          const nb = cx.buildings[state.selectedDong];
-          const nf = Math.min(floor, nb.maxFloor);
-          state.selectedHo = nf * 100 + line;
-          renderPageLocation();
-        });
-      });
-
-      const fSel = document.getElementById("loc-floor-select");
-      fSel.innerHTML = Array.from({ length: b.maxFloor }, (_, i) => b.maxFloor - i).map(f =>
-        `<option value="${f}" ${f === floor ? 'selected' : ''}>${f}층</option>`
-      ).join("");
-      document.getElementById("loc-line-select").value = String(line);
-
-      const tier = floor / b.maxFloor >= 0.7 ? "고층 (개방감·조망 우수)" : floor / b.maxFloor >= 0.35 ? "중층 (선호 로열 구간)" : "저층 (단지 조경·출입 편리)";
-      document.getElementById("loc-unit-analysis").innerHTML = `
-        <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-500">선택 매물</span><span class="font-bold text-slate-900">${b.name} ${state.selectedHo}호</span></div>
-        <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-500">층수 구간</span><span class="font-semibold text-blue-700">${floor}층 / 최고 ${b.maxFloor}층 · ${tier}</span></div>
-        <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-500">라인 · 향</span><span class="font-semibold text-blue-700">${line}호라인 (${lineInfo.type}) · ${lineInfo.dir}</span></div>
-        <div class="flex justify-between py-1.5 border-b border-slate-100"><span class="text-slate-500">세대당 주차</span><span class="font-bold text-emerald-700">${cx.parking || "미등록"}</span></div>
-        <p class="text-[11px] text-slate-500 pt-1">실제 OpenStreetMap 건물 윤곽 위에 선택한 동과 층을 파란색으로 표시합니다. 지도의 동 라벨을 클릭해도 바로 전환됩니다.</p>
-      `;
-
-      const infoItems = GAEUM_INFO_PRESETS[cx.id] || [
-        { tag: cx.district || "창원", name: cx.address, desc: `${cx.totalUnits}세대 · ${cx.dongCount}개동 · ${cx.moveIn}` },
-        { tag: "실측 3D", name: "실제 건물 모양·동 번호 자동 연동", desc: "단지를 변경하면 해당 단지의 실제 위치로 이동해 건물 형태 그대로 3D로 표시합니다." }
-      ];
-      document.getElementById("loc-surroundings-list").innerHTML = infoItems.map(it => `
-        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-          <div class="flex items-center gap-1.5">
-            <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">${it.tag}</span>
-            <span class="font-bold text-slate-800">${it.name}</span>
-          </div>
-          <p class="text-[11px] text-slate-500 mt-1">${it.desc}</p>
-        </div>
-      `).join("");
-
-      const q = encodeURIComponent(`${cx.name} ${b.name}`);
-      document.getElementById("loc-naver-map-link").href = `https://map.naver.com/p/search/${q}`;
-      document.getElementById("loc-kakao-map-link").href = `https://map.kakao.com/?q=${q}`;
-      if (window.lucide) lucide.createIcons();
-
-      if (!locMap.realFootprintCache) locMap.realFootprintCache = {};
-      locMap.reqSeq = (locMap.reqSeq || 0) + 1;
-      const myReq = locMap.reqSeq;
-      const complexChanged = locMap.lastRenderedComplexId !== cx.id;
-
-      if (!complexChanged && locMap.map && locMap.realFootprintCache[cx.id]) {
-        renderComplexSilhouettesFromData(cx, locMap.realFootprintCache[cx.id]);
-        return;
-      }
-
-      locMap.lastRenderedComplexId = cx.id;
-      clearSilhouetteData();
-      const statusEl = document.getElementById("loc-geocode-status");
-      if (statusEl) statusEl.textContent = `${cx.shortName} 실제 위치·건물 모양 불러오는 중...`;
-
-      const coord = await resolveRealOrigin(cx);
-      if (myReq !== locMap.reqSeq) return;
-      locMap.originLngLat = [coord.lng, coord.lat];
-      locMap.selectedUnitLngLat = [coord.lng, coord.lat];
-
-      const targetZoom = cx.dongCount >= 14 ? 16.3 : 16.9;
-      if (!locMap.map) {
-        initLoc3DScene();
-      } else {
-        locMap.map.jumpTo({
-          center: locMap.originLngLat,
-          zoom: targetZoom,
-          pitch: locMap.viewMode === "top" ? 0 : 56,
-          bearing: 0
-        });
-      }
-
-      let pack = locMap.realFootprintCache[cx.id];
-      if (!pack) {
-        pack = await fetchRealComplexBuildingsOSM(cx, coord.lng, coord.lat);
-        if (myReq !== locMap.reqSeq) return;
-        if (pack && pack.totalCount > 0) {
-          locMap.realFootprintCache[cx.id] = pack;
-          locMap.originLngLat = [pack.centerLng, pack.centerLat];
-          CORRECTED_REAL_COORDS[cx.id] = { lng: pack.centerLng, lat: pack.centerLat };
-        }
-      }
-
-      const applyWhenReady = () => {
-        if (myReq !== locMap.reqSeq || !locMap.map) return;
-        if (pack && pack.totalCount > 0) {
-          locMap.map.easeTo({
-            center: [pack.centerLng, pack.centerLat],
-            zoom: targetZoom,
-            pitch: locMap.viewMode === "top" ? 0 : 56,
-            bearing: 0,
-            duration: 350
-          });
-          renderComplexSilhouettesFromData(cx, pack);
-        } else {
-          const tryTileFallback = () => {
-            if (myReq !== locMap.reqSeq || !locMap.map) return;
-            const tilePack = extractExactDongFootprintsFromTiles(cx, locMap.originLngLat[0], locMap.originLngLat[1]);
-            if (tilePack && tilePack.totalCount > 0) {
-              locMap.realFootprintCache[cx.id] = tilePack;
-              renderComplexSilhouettesFromData(cx, tilePack);
-            }
-          };
-          tryTileFallback();
-          locMap.map.once("idle", tryTileFallback);
-        }
-      };
-
-      if (locMap.map.isStyleLoaded()) {
-        applyWhenReady();
-      } else {
-        locMap.map.once("load", applyWhenReady);
-      }
-    }
-
-    function bindLocEvents() {
-      const btn3d = document.getElementById("btn-loc-3d");
-      const btnTop = document.getElementById("btn-loc-top");
-      const btnVec = document.getElementById("btn-loc-style-vec");
-      const btnSat = document.getElementById("btn-loc-style-sat");
-      const btnRotL = document.getElementById("btn-loc-rot-left");
-      const btnRotR = document.getElementById("btn-loc-rot-right");
-      const btnNorth = document.getElementById("btn-loc-north");
-      const btnFocus = document.getElementById("btn-loc-focus");
-      const btnZoomIn = document.getElementById("btn-loc-zoom-in");
-      const btnZoomOut = document.getElementById("btn-loc-zoom-out");
-      const btnDragMode = document.getElementById("btn-loc-drag-mode");
-      const fSel = document.getElementById("loc-floor-select");
-      const lSel = document.getElementById("loc-line-select");
-
-      btn3d.addEventListener("click", () => {
-        locMap.viewMode = "3d";
-        btn3d.className = "px-2.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-sm transition inline-flex items-center gap-1";
-        btnTop.className = "px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition inline-flex items-center gap-1";
-        if (locMap.map) locMap.map.flyTo({ center: locMap.originLngLat, zoom: 17.0, pitch: 58, bearing: 0, duration: 500 });
-      });
-
-      btnTop.addEventListener("click", () => {
-        locMap.viewMode = "top";
-        btnTop.className = "px-2.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-sm transition inline-flex items-center gap-1";
-        btn3d.className = "px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition inline-flex items-center gap-1";
-        if (locMap.map) locMap.map.flyTo({ center: locMap.originLngLat, zoom: 16.5, pitch: 0, bearing: 0, duration: 500 });
-      });
-
-      btnFocus.addEventListener("click", () => {
-        locMap.viewMode = "3d";
-        if (locMap.map) {
-          locMap.map.flyTo({
-            center: locMap.selectedUnitLngLat,
-            zoom: 18.6,
-            pitch: 68,
-            bearing: locMap.selectedDongRotDeg || 0,
-            duration: 600
-          });
-        }
-      });
-
-      btnVec.addEventListener("click", () => {
-        locMap.realMapStyle = "vector";
-        btnVec.className = "px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm transition";
-        btnSat.className = "px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition";
-        if (locMap.map) locMap.map.setStyle("https://tiles.openfreemap.org/styles/liberty");
-      });
-
-      btnSat.addEventListener("click", () => {
-        locMap.realMapStyle = "satellite";
-        btnSat.className = "px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow-sm transition";
-        btnVec.className = "px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition";
-        if (locMap.map) locMap.map.setStyle(getSatelliteStyle());
-      });
-
-      btnRotL.addEventListener("click", () => {
-        if (locMap.map) locMap.map.easeTo({ bearing: locMap.map.getBearing() - 45, duration: 350 });
-      });
-      btnRotR.addEventListener("click", () => {
-        if (locMap.map) locMap.map.easeTo({ bearing: locMap.map.getBearing() + 45, duration: 350 });
-      });
-      btnNorth.addEventListener("click", () => {
-        if (locMap.map) locMap.map.easeTo({ bearing: 0, duration: 400 });
-        showToast("지도를 북쪽(N↑) 기준으로 정렬했습니다.");
-      });
-      btnZoomIn.addEventListener("click", () => {
-        if (locMap.map) locMap.map.zoomIn({ duration: 250 });
-      });
-      btnZoomOut.addEventListener("click", () => {
-        if (locMap.map) locMap.map.zoomOut({ duration: 250 });
-      });
-
-      if (btnDragMode) {
-        btnDragMode.classList.remove("hidden");
-        btnDragMode.addEventListener("click", () => {
-          if (locMap.dragMode === "rotate") {
-            locMap.dragMode = "pan";
-            if (locMap.map) locMap.map.dragPan.enable();
-            btnDragMode.textContent = "손가락: 지도 이동";
-            btnDragMode.className = "px-2.5 py-1.5 rounded-lg bg-white/95 text-slate-800 text-[11px] font-bold shadow-md border border-slate-300 transition";
-          } else {
-            locMap.dragMode = "rotate";
-            if (locMap.map) locMap.map.dragPan.disable();
-            btnDragMode.textContent = "손가락: 360° 회전";
-            btnDragMode.className = "px-2.5 py-1.5 rounded-lg bg-blue-600 text-white text-[11px] font-bold shadow-md border border-blue-500 transition";
-          }
-        });
-      }
-
-      fSel.addEventListener("change", () => {
-        const f = parseInt(fSel.value, 10) || 10;
-        const l = parseInt(lSel.value, 10) || 1;
-        state.selectedHo = f * 100 + l;
-        renderPageLocation();
-      });
-      lSel.addEventListener("change", () => {
-        const f = parseInt(fSel.value, 10) || 10;
-        const l = parseInt(lSel.value, 10) || 1;
-        state.selectedHo = f * 100 + l;
-        renderPageLocation();
-      });
-    }
 
     // ==================== 10. CLOUDFLARE AUTO-SYNC LOADER (성산구·의창구) ====================
     async function loadLiveCloudflareData() {
