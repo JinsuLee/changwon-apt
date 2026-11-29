@@ -1,16 +1,12 @@
 /* 4. 위치·3D 지도 — MapLibre handles basemaps and depth in one map. */
 const LOCATION_VECTOR_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const LOCATION_CITY_CENTER = [128.681, 35.228];
-const LOCATION_CENTERS = {
-  thesharp1: [128.7001, 35.2081], thesharp2: [128.6986, 35.2094], thesharp3: [128.6970, 35.21025],
-  xi: [128.694373, 35.2104905], prugio: [128.6910522, 35.2091247], hanwha: [128.693426, 35.209129],
-  unicity1: [128.62550, 35.25393], unicity2: [128.62663, 35.25647],
-  unicity3: [128.63095, 35.25666], unicity4: [128.63149, 35.25437], atium: [128.64114, 35.23576]
-};
+const LOCATION_EXTENT = [128.52, 35.14, 128.78, 35.34];
+const LOCATION_LAYOUTS = new Set(["thesharp1", "thesharp2", "thesharp3", "hanwha", "prugio", "xi"]);
 const locMap = {
-  map: null, complexId: null, origin: null, buildings: {}, selected: null,
+  map: null, complexId: null, origin: null, bounds: null, buildings: {}, candidates: {}, selected: null,
   style: "vector", view: "3d", drag: "rotate", labels: [], requests: new Map(),
-  direction: false, editing: null, loaded: false, lastDong: null
+  direction: false, editing: null, loaded: false, lastDong: null, requestId: 0, selection: null
 };
 const locEl = id => document.getElementById(id);
 const locCollection = features => ({ type: "FeatureCollection", features });
@@ -39,18 +35,52 @@ function locationSatelliteStyle() {
   };
 }
 
-function locationUnit(cx) {
-  const dong = cx.buildings[state.selectedDong] ? String(state.selectedDong) : Object.keys(cx.buildings)[0];
-  const building = cx.buildings[dong];
-  const { floor, line, normalizedHo } = parseHo(state.selectedHo, building.maxFloor);
-  return { dong, building, floor, line, ho: normalizedHo, info: building.lines[line] || building.lines[1] };
+function locationName(text) {
+  return String(text || "").normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase()
+    .replace(/아파트|창원시|창원/g, "");
 }
 
-function setLocationUnit(cx, dong, floor, line) {
+function locationCatalog(cx) {
+  if (Object.hasOwn(LOCATION_COMPLEX_MAPS, cx.id)) return LOCATION_COMPLEX_MAPS[cx.id];
+  const names = [cx.name, cx.shortName].map(name => locationName(String(name || "").split("(")[0])).filter(Boolean);
+  const matches = Object.values(LOCATION_COMPLEX_MAPS).filter(pack => names.includes(locationName(pack.name)));
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function locationDongNumber(value) {
+  return String(value ?? "").trim().match(/^([1-9]\d{0,3})\s*(?:동)?$/)?.[1] || "";
+}
+
+function locationHouseNumber(value) {
+  const ho = Number(String(value ?? "").trim().match(/^([1-9]\d{2,3})\s*(?:호)?$/)?.[1]);
+  return ho % 100 > 0 ? ho : 0;
+}
+
+function locationUnit(cx) {
+  const catalog = locationCatalog(cx);
+  const selection = locMap.selection?.complexId === cx.id ? locMap.selection : null;
+  const dong = selection?.dong || locationDongNumber(state.selectedDong) || Object.keys(cx.buildings)[0];
+  const currentDong = catalog?.dongs && !catalog.dongs.includes(dong) && !selection ? catalog.dongs[0] : dong;
+  const building = cx.buildings[currentDong];
+  const mapped = locMap.complexId === cx.id ? locMap.buildings[currentDong] : null;
+  const levels = mapped?.levels || catalog?.buildings[currentDong]?.levels || 0;
+  const maxFloor = levels || (building?.maxFloor ?? 0);
+  const ho = selection?.ho || locationHouseNumber(state.selectedHo) || 101;
+  const floor = Math.floor(ho / 100);
+  const line = ho % 100;
+  const info = LOCATION_LAYOUTS.has(cx.id) ? building?.lines?.[line] : null;
+  return { dong: currentDong, name: `${currentDong}동`, floor, line, ho, info, levels, maxFloor };
+}
+
+function setLocationUnit(cx, dong, ho) {
   locMap.editing = null;
-  state.selectedDong = dong;
-  state.selectedHo = parseHo(floor * 100 + line, cx.buildings[dong].maxFloor).normalizedHo;
-  syncFormInputs();
+  locMap.direction = false;
+  locMap.selection = { complexId: cx.id, dong, ho };
+  if (Object.hasOwn(cx.buildings, dong) && ho % 100 <= 4 && Math.floor(ho / 100) <= cx.buildings[dong].maxFloor) {
+    state.selectedDong = dong;
+    state.selectedHo = ho;
+    syncFormInputs();
+  }
   renderPageLocation();
 }
 
@@ -125,19 +155,48 @@ function locationCalibrationKey(cx, unit) {
 }
 
 function locationCalibration(cx, unit) {
+  const point = locationSavedValue(locationCalibrationKey(cx, unit));
+  return locationPointValid(point) ? point : null;
+}
+
+function locationSavedValue(key) {
   try {
-    const value = JSON.parse(localStorage.getItem(locationCalibrationKey(cx, unit)));
-    return Array.isArray(value) && value.length === 2 && value.every(Number.isFinite) ? value : null;
+    return JSON.parse(localStorage.getItem(key));
   } catch {
     return null;
   }
 }
 
-async function locationJSON(url, options) {
+function locationRemember(key, value) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    showToast("브라우저에 위치를 저장할 수 없습니다.");
+    return false;
+  }
+}
+
+function locationPointValid(point) {
+  return Array.isArray(point) && point.length === 2 && point.every(Number.isFinite)
+    && point[0] >= LOCATION_EXTENT[0] && point[0] <= LOCATION_EXTENT[2]
+    && point[1] >= LOCATION_EXTENT[1] && point[1] <= LOCATION_EXTENT[3];
+}
+
+function locationCenterKey(cx) {
+  return `location-complex-v2:${cx.id}`;
+}
+
+function locationDongKey(cx, dong) {
+  return `location-dong-v2:${cx.id}:${dong}`;
+}
+
+async function locationJSON(url) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6500);
   try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
+    const response = await fetch(url, { signal: controller.signal });
     return response.ok ? await response.json() : null;
   } catch {
     return null;
@@ -149,7 +208,7 @@ async function locationJSON(url, options) {
 function locationMapDong(tags) {
   for (const tag of ["name:ko", "name", "addr:housename", "addr:unit", "ref"]) {
     const value = String(tags[tag] || "").trim();
-    const match = value.match(/(?:^|\D)(\d{2,4})\s*동(?:$|\D)/) || value.match(/^(\d{2,4})$/);
+    const match = value.match(/(?:^|\D)([1-9]\d{0,3})\s*동(?:$|\D)/) || value.match(/^([1-9]\d{0,3})$/);
     if (match) return match[1];
   }
   if (["apartments", "residential"].includes(tags.building)) {
@@ -159,17 +218,40 @@ function locationMapDong(tags) {
 }
 
 async function getLocationOrigin(cx) {
-  if (LOCATION_CENTERS[cx.id]) return LOCATION_CENTERS[cx.id];
-  for (const text of [`${cx.name} 창원`, cx.roadAddr].filter(Boolean)) {
-    const q = new URLSearchParams({
-      q: text, format: "jsonv2", limit: "1", countrycodes: "kr",
-      viewbox: "128.52,35.34,128.78,35.14", bounded: "1", "accept-language": "ko"
+  const names = [cx.name, cx.shortName].map(name => locationName(String(name || "").split("(")[0])).filter(name => name.length >= 3);
+  const address = cx.roadAddr || cx.address || "";
+  const road = address.match(/([가-힣\d]+(?:로|길))\s+(\d+(?:-\d+)?)(?:\s|$|\()/);
+  const parcel = address.match(/([가-힣]+(?:동|리))\s+(\d+(?:-\d+)?)(?:\s|$|\()/);
+  const district = cx.district || address.match(/(성산구|의창구|마산합포구|마산회원구|진해구)/)?.[0];
+  const terms = [`${cx.name} 창원`, road ? `창원 ${road[1]} ${road[2]}` : parcel ? `창원 ${parcel[1]} ${parcel[2]}` : ""];
+  for (const text of new Set(terms.filter(Boolean))) {
+    const q = new URLSearchParams({ q: text, limit: "8", bbox: LOCATION_EXTENT.join(",") });
+    const result = await locationJSON(`https://photon.komoot.io/api/?${q}`);
+    const hits = (result?.features || []).filter(({ geometry, properties: p }) => {
+      if (!p || !locationPointValid(geometry?.coordinates) || p.countrycode?.toUpperCase() !== "KR") return false;
+      if (district && p.district && p.district !== district) return false;
+      const exactName = names.includes(locationName(p.name)) && (p.osm_value === "residential" || p.osm_value === "apartments");
+      const exactRoad = road && locationName(p.street) === locationName(road[1]) && String(p.housenumber) === road[2];
+      return exactName || exactRoad;
     });
-    const result = await locationJSON(`https://nominatim.openstreetmap.org/search?${q}`);
-    const place = result?.[0];
-    if (place && Number.isFinite(+place.lon) && Number.isFinite(+place.lat)) return [+place.lon, +place.lat];
+    if (hits.length && hits.every(hit => mapDistance(hit.geometry.coordinates, hits[0].geometry.coordinates) < 250)) {
+      const hit = hits[0];
+      const extent = hit.properties.extent;
+      const bounds = extent?.length === 4 && extent.every(Number.isFinite)
+        ? [extent[0], extent[3], extent[2], extent[1]] : null;
+      return { origin: hit.geometry.coordinates, bounds };
+    }
   }
   return null;
+}
+
+function mapDistance(a, b) {
+  return Math.hypot((a[0] - b[0]) * 91000, (a[1] - b[1]) * 111320);
+}
+
+function locationInBounds(point, bounds, margin = 0) {
+  return point[0] >= bounds[0] - margin && point[0] <= bounds[2] + margin
+    && point[1] >= bounds[1] - margin && point[1] <= bounds[3] + margin;
 }
 
 async function fetchLocationDongs(cx, origin) {
@@ -182,46 +264,53 @@ async function fetchLocationDongs(cx, origin) {
     if (Array.isArray(payload?.elements)) break;
   }
   const elements = payload?.elements || [];
-  const normalize = text => String(text || "").replace(/창원|아파트|\s/g, "");
-  const complexNames = [cx.name, cx.shortName].map(normalize).filter(Boolean);
+  const complexNames = [cx.name, cx.shortName]
+    .map(text => locationName(String(text || "").split("(")[0])).filter(name => name.length >= 3);
   const geometry = element => (element.geometry || []).map(p => [p.lon, p.lat]);
-  const namesComplex = tags => [tags.name, tags["name:ko"], tags["addr:housename"]].map(normalize)
-    .some(name => complexNames.some(complexName => name.includes(complexName)));
-  const boundaries = elements.filter(e => e.tags?.landuse === "residential" && namesComplex(e.tags)).map(geometry);
+  const namesComplex = tags => [tags.name, tags["name:ko"], tags["addr:housename"]].map(locationName)
+    .some(name => complexNames.includes(name));
+  const boundaries = elements.filter(e => e.tags?.landuse === "residential" && namesComplex(e.tags))
+    .map(geometry).filter(ring => ring.length >= 4);
   const matches = {};
+  const candidates = {};
   const duplicate = new Set();
   for (const element of elements) {
     const tags = element.tags || {};
-    const dong = tags.building && locationMapDong(tags);
-    if (!dong || !Object.hasOwn(cx.buildings, dong)) continue;
+    if (!tags.building) continue;
     const ring = geometry(element);
     if (ring.length < 4 || ring[0][0] !== ring.at(-1)[0] || ring[0][1] !== ring.at(-1)[1]) continue;
     const center = locationRingInfo(ring).center;
-    if (!namesComplex(tags) && !boundaries.some(boundary => locationInside(center, boundary))) continue;
+    const within = boundaries.some(boundary => locationInside(center, boundary));
     const levels = Number(tags["building:levels"]);
     const height = Number(String(tags.height || "").replace(/\s*m$/, ""));
     if ((levels > 0 && levels < 4) || (height > 0 && height < 10)) continue;
+    const dong = locationMapDong(tags);
+    const item = { ring, height, levels: Number.isInteger(levels) && levels >= 3 && levels <= 99 ? levels : 0 };
+    if (!dong || (!namesComplex(tags) && !within)) {
+      if (within && (tags.building === "apartments" || levels >= 4)) candidates[element.id] = item;
+      continue;
+    }
     if (matches[dong]) duplicate.add(dong);
-    matches[dong] = { ring, height };
+    matches[dong] = item;
   }
   duplicate.forEach(dong => delete matches[dong]);
-  return matches;
+  return { buildings: matches, candidates };
 }
 
 function locationPack(cx) {
-  if (!locMap.requests.has(cx.id)) {
-    const footprints = LOCATION_FOOTPRINTS[cx.id];
-    const request = (async () => {
-      const origin = await getLocationOrigin(cx);
-      if (!origin) return { origin, buildings: {} };
-      const buildings = footprints
-        ? Object.fromEntries(Object.entries(footprints).map(([dong, ring]) => [dong, { ring }]))
-        : await fetchLocationDongs(cx, origin);
-      return { origin, buildings };
-    })();
-    locMap.requests.set(cx.id, request);
-  }
-  return locMap.requests.get(cx.id);
+  const pack = locationCatalog(cx);
+  if (pack) return { origin: pack.center, bounds: pack.bounds, buildings: pack.buildings, candidates: pack.candidates };
+  const manual = locationSavedValue(locationCenterKey(cx));
+  if (locationPointValid(manual)) return { origin: manual, bounds: null, buildings: {}, candidates: {} };
+  if (locMap.requests.has(cx.id)) return locMap.requests.get(cx.id);
+  const request = (async () => {
+    const position = await getLocationOrigin(cx);
+    if (!position) return { origin: null, bounds: null, buildings: {}, candidates: {} };
+    return { ...position, ...await fetchLocationDongs(cx, position.origin) };
+  })();
+  locMap.requests.set(cx.id, request);
+  request.then(pack => { if (!pack.origin) locMap.requests.delete(cx.id); }, () => locMap.requests.delete(cx.id));
+  return request;
 }
 
 function updateLocationLabels(matrix) {
@@ -247,7 +336,7 @@ function addLocationLayers() {
   for (const layer of map.getStyle().layers) {
     if (layer.type === "fill-extrusion") map.setPaintProperty(layer.id, "fill-extrusion-opacity", 0.34);
   }
-  for (const id of ["buildings", "windows", "unit", "direction"]) {
+  for (const id of ["buildings", "windows", "unit", "direction", "candidates"]) {
     map.addSource(`location-${id}`, { type: "geojson", data: locCollection([]) });
   }
   for (const [id, color] of [
@@ -263,6 +352,10 @@ function addLocationLayers() {
       }
     });
   }
+  map.addLayer({
+    id: "location-candidates", source: "location-candidates", type: "fill",
+    paint: { "fill-color": "#0e7490", "fill-opacity": 0.55, "fill-outline-color": "#fff" }
+  });
   map.addLayer({
     id: "location-direction", source: "location-direction", type: "line",
     paint: { "line-color": "#175ddc", "line-width": 3.5, "line-dasharray": [2, 1.5] }
@@ -295,41 +388,58 @@ function drawLocation() {
   locMap.selected = null;
   locMap.labels = [];
   locEl("loc-dong-labels").replaceChildren();
-  for (const [dong, data] of Object.entries(locMap.buildings)) {
-    const building = cx.buildings[dong];
+  const userDong = locationSavedValue(locationDongKey(cx, unit.dong));
+  const userPosition = locationPointValid(userDong?.position) ? userDong.position : null;
+  const model = { ...locMap.buildings };
+  const assigned = userPosition && locMap.candidates[userDong.candidate];
+  if (!model[unit.dong] && assigned) model[unit.dong] = { ...assigned, user: true };
+  for (const [dong, data] of Object.entries(model)) {
     const isSelected = unit.dong === dong;
     const shape = locationRingInfo(data.ring);
-    const height = data.height > 10 ? data.height : building.maxFloor * 3.05;
-    const level = height / building.maxFloor;
+    const floorCount = data.levels || cx.buildings[dong]?.maxFloor || (isSelected ? unit.floor : 0);
+    const height = data.height > 10 ? data.height : Math.max(4, floorCount) * 3.05;
+    const level = height / Math.max(1, floorCount);
     structures.push(locFeature("Polygon", [data.ring], { base: 0, top: height, selected: isSelected }));
     const facadeRibbons = shape.edges.filter(edge => edge.length > 3)
       .map(edge => [locationFacadeRibbon(shape, edge, 0.06, 0.94, -0.16, 0.35)]);
-    for (let f = 0; f < building.maxFloor; f++) {
+    for (let f = 0; f < floorCount; f++) {
       windows.push(locFeature("MultiPolygon", facadeRibbons, { base: (f + 0.30) * level, top: (f + 0.81) * level }));
     }
     if (!isSelected) {
-      locationLabel(shape.center, height + 1, `${building.name} · ${building.maxFloor}층`, false,
-        () => setLocationUnit(cx, dong, unit.floor, unit.line));
+      locationLabel(shape.center, height + 1, `${dong}동${data.levels ? ` · ${data.levels}층` : ""}`, false,
+        () => setLocationUnit(cx, dong, Math.min(unit.floor, data.levels || unit.floor) * 100 + unit.line));
       continue;
     }
-    const calibrated = locationCalibration(cx, unit);
-    const facade = locationFacade(shape, unit, calibrated);
+    const floorKnown = floorCount >= unit.floor && !!(data.levels || cx.buildings[dong]?.maxFloor);
+    const calibrated = floorKnown && locationCalibration(cx, unit);
+    const facade = floorKnown ? locationFacade(shape, unit, calibrated) : null;
     const position = facade?.position || shape.center;
-    const elevation = facade ? (unit.floor - 0.46) * level : height + 1;
-    locMap.selected = { facade, position, elevation, calibrated, footprint: data.ring };
-    if (facade) {
-      highlights.push(locFeature("Polygon", [facade.ring], { base: (unit.floor - 0.92) * level, top: (unit.floor - 0.08) * level }));
+    const elevation = floorKnown ? (unit.floor - 0.46) * level : height + 1;
+    locMap.selected = { facade, position, elevation, calibrated, footprint: data.ring, floorKnown, user: data.user };
+    if (floorKnown) {
+      highlights.push(locFeature("Polygon", [facade?.ring || data.ring], {
+        base: (unit.floor - 0.92) * level, top: (unit.floor - 0.08) * level
+      }));
     }
-    locationLabel(position, elevation, `${building.name} ${unit.ho}호 · ${unit.floor}층${facade && !calibrated ? " · 추정" : ""}`,
-      true, () => focusLocationUnit());
-    if (locMap.direction && facade && Number.isFinite(+unit.info?.azimuth)) {
+    const suffix = calibrated ? "" : facade ? " · 추정" : floorKnown ? " · 선택층" : " · 동 위치";
+    locationLabel(position, elevation, `${unit.name} ${unit.ho}호${suffix}`, true, () => focusLocationUnit());
+    if (locMap.direction && facade && Number.isFinite(unit.info?.azimuth)) {
       const az = unit.info.azimuth * Math.PI / 180;
       const [x, y] = shape.toMeters(position);
       const end = shape.fromMeters([x + 220 * Math.sin(az), y + 220 * Math.cos(az)]);
       directions.push(locFeature("LineString", [position, end]));
     }
   }
-  const dataSets = { buildings: structures, windows, unit: highlights, direction: directions };
+  if (!locMap.selected && userPosition) {
+    locMap.selected = { position: userPosition, elevation: 0, user: true };
+    locationLabel(userPosition, 0, `${unit.name} ${unit.ho}호 · 지정 동`, true, () => focusLocationUnit());
+  }
+  if (!locMap.selected && locMap.origin) {
+    locationLabel(locMap.origin, 0, "단지 위치", false, () => changeLocationView(locMap.view));
+  }
+  const candidates = locMap.editing === "dong"
+    ? Object.values(locMap.candidates).map(({ ring }) => locFeature("Polygon", [ring])) : [];
+  const dataSets = { buildings: structures, windows, unit: highlights, direction: directions, candidates };
   for (const [id, features] of Object.entries(dataSets)) {
     locMap.map?.getSource(`location-${id}`)?.setData(locCollection(features));
   }
@@ -342,20 +452,32 @@ function updateLocationStatus() {
   const cx = getActiveComplex();
   const unit = locationUnit(cx);
   let message = "동 위치 불러오는 중";
-  if (locMap.loaded && !locMap.origin) message = "단지 주소 위치를 찾지 못했습니다";
-  if (locMap.loaded && locMap.origin && !selected) message = `${unit.building.name}의 지도상 위치 미확인`;
+  if (locMap.loaded && !locMap.origin) message = "주소 검색 결과 없음 · 단지 위치를 지도에서 지정할 수 있습니다";
+  if (locMap.loaded && locMap.origin && !selected) message = `단지 위치 확인 · ${unit.name} 위치 미확인`;
   if (selected) {
-    message = selected.calibrated ? "사용자 지정 호라인 · 높이는 추정"
-      : selected.facade ? "동 위치 확인 · 호라인 및 높이 추정" : "동 위치 확인 · 호라인 미확인";
+    const dongStatus = selected.user ? "사용자 지정 동" : "지도 자료로 동 위치 확인";
+    message = selected.calibrated ? "사용자 지정 호라인 · 높이 추정"
+      : selected.facade ? `${dongStatus} · 호라인 및 높이 추정`
+        : selected.floorKnown ? `${dongStatus} · 선택층 높이 추정 · 호라인 미확인`
+          : `${dongStatus} · 층 및 호라인 위치 미확인`;
   }
-  if (locMap.editing) message = `${unit.building.name} ${unit.line}호라인의 창가 쪽 외벽을 지도에서 선택하세요`;
+  if (locMap.editing === "line") message = `${unit.name} ${unit.line}호라인의 창가 쪽 외벽을 지도에서 선택하세요`;
+  if (locMap.editing === "dong") message = `배치도와 대조해 ${unit.name} 건물을 누르세요. 청록색은 동 번호 미확인 건물입니다`;
+  if (locMap.editing === "center") message = "지도 또는 위성 사진에서 이 단지 위치를 누르세요";
   locEl("loc-geocode-status").textContent = message;
   locEl("loc-position-note").textContent = message;
   locEl("btn-loc-focus").disabled = !selected;
-  locEl("btn-loc-direction").disabled = !selected?.facade || !Number.isFinite(+unit.info?.azimuth);
-  locEl("btn-loc-calibrate").disabled = !selected;
-  locEl("btn-loc-calibrate").textContent = locMap.editing ? "위치 지정 취소" : "호라인 위치 지정";
+  locEl("btn-loc-direction").disabled = !selected?.facade || !Number.isFinite(unit.info?.azimuth);
+  locEl("btn-loc-calibrate").disabled = !selected?.footprint || !selected.floorKnown;
+  locEl("btn-loc-calibrate").textContent = locMap.editing === "line" ? "호라인 지정 취소" : "호라인 위치 지정";
   locEl("btn-loc-uncalibrate").hidden = !selected?.calibrated;
+  locEl("btn-loc-dong").hidden = !locMap.origin || !!locMap.buildings[unit.dong];
+  locEl("btn-loc-dong").textContent = locMap.editing === "dong" ? "동 지정 취소" : "동 위치 지정";
+  locEl("btn-loc-clear-dong").hidden = !selected?.user;
+  const catalog = locationCatalog(cx);
+  locEl("btn-loc-center").hidden = !!catalog;
+  locEl("btn-loc-center").textContent = locMap.editing === "center" ? "단지 지정 취소" : "단지 위치 지정";
+  locEl("btn-loc-search").hidden = !!catalog || !locMap.loaded;
   locEl("btn-loc-direction").setAttribute("aria-pressed", String(locMap.direction));
 }
 
@@ -364,6 +486,12 @@ function changeLocationView(view, move = true) {
   locEl("btn-loc-3d").setAttribute("aria-pressed", String(view === "3d"));
   locEl("btn-loc-top").setAttribute("aria-pressed", String(view === "top"));
   if (!move || !locMap.map) return;
+  if (locMap.bounds) {
+    const [west, south, east, north] = locMap.bounds;
+    locMap.map.fitBounds([[west, south], [east, north]], { padding: 45, maxZoom: 17.6,
+      pitch: view === "top" ? 0 : 46, bearing: 0, duration: 400 });
+    return;
+  }
   locMap.map.easeTo({
     center: locMap.origin || LOCATION_CITY_CENTER, zoom: locMap.origin ? 17.25 : 13.5,
     pitch: view === "top" ? 0 : 53, bearing: 0, duration: 400
@@ -374,6 +502,12 @@ function focusLocationUnit(duration = 500) {
   const { selected, map } = locMap;
   if (!selected || !map) return;
   locMap.editing = null;
+  if (!selected.footprint) {
+    changeLocationView("top", false);
+    updateLocationStatus();
+    map.easeTo({ center: selected.position, zoom: 18.3, pitch: 0, bearing: 0, duration });
+    return;
+  }
   changeLocationView("3d", false);
   updateLocationStatus();
   // At high zoom a ground center crops upper floors. Shift the map center toward
@@ -393,23 +527,49 @@ function mapLocationClick(event) {
   const cx = getActiveComplex();
   const unit = locationUnit(cx);
   const position = event.lngLat.toArray();
-  const ring = locMap.selected.footprint;
+  if (!locationPointValid(position)) {
+    showToast("창원시 안의 위치를 선택해 주세요.");
+    return;
+  }
+  if (locMap.editing === "center") {
+    if (!locationRemember(locationCenterKey(cx), position)) return;
+    locMap.editing = null;
+    locMap.complexId = null;
+    renderPageLocation();
+    return;
+  }
+  if (locMap.editing === "dong") {
+    if ((locMap.bounds && !locationInBounds(position, locMap.bounds, 0.00012))
+      || (!locMap.bounds && mapDistance(position, locMap.origin) > 700)
+      || Object.values(locMap.buildings).some(data => locationInside(position, data.ring))) {
+      showToast("이 단지 안에서 동 번호가 확인되지 않은 건물 위치를 선택해 주세요.");
+      return;
+    }
+    const candidate = Object.keys(locMap.candidates).find(id => locationInside(position, locMap.candidates[id].ring)) || null;
+    if (candidate && Object.keys(cx.buildings).some(dong => dong !== unit.dong
+      && locationSavedValue(locationDongKey(cx, dong))?.candidate === candidate)) {
+      showToast("이미 다른 동에 지정된 건물입니다.");
+      return;
+    }
+    if (!locationRemember(locationDongKey(cx, unit.dong), { position, candidate })) return;
+    locMap.editing = null;
+    drawLocation();
+    focusLocationUnit();
+    return;
+  }
+  const ring = locMap.selected?.footprint;
+  if (!ring) return;
   const shape = locationRingInfo(ring);
   const [dx, dy] = shape.toMeters(position);
   if (!locationInside(position, ring)) {
     const facade = locationFacade(shape, unit, position);
     const [x, y] = shape.toMeters(facade.position);
     if (Math.hypot(x - dx, y - dy) > 4) {
-      showToast(`${unit.building.name}의 외벽 근처를 선택해 주세요.`);
+      showToast(`${unit.name}의 외벽 근처를 선택해 주세요.`);
       return;
     }
   }
-  try {
-    localStorage.setItem(locationCalibrationKey(cx, unit), JSON.stringify(position));
-  } catch {
-    showToast("브라우저에 호라인 위치를 저장할 수 없습니다.");
-    return;
-  }
+  if (!locationRemember(locationCalibrationKey(cx, unit), position)) return;
   locMap.editing = null;
   drawLocation();
   focusLocationUnit();
@@ -484,37 +644,43 @@ const GAEUM_INFO_PRESETS = {
 };
 
 function renderLocationDetails(cx, unit) {
-  const { building, dong, floor, line, ho, info } = unit;
-  locEl("loc-unit-badge").textContent = `${building.name} ${ho}호 (${floor}층)`;
+  const { name, dong, floor, line, ho, info, levels, maxFloor } = unit;
+  const catalog = locationCatalog(cx);
+  const address = catalog?.address || cx.roadAddr || cx.address;
+  locEl("loc-unit-badge").textContent = `${name} ${ho}호 (${floor}층)`;
   locEl("loc-dir-badge").textContent = info ? `${info.dir} · ${info.bay} ${info.layout}` : "향 미등록";
   locEl("loc-parking-badge").textContent = `세대당 주차 ${cx.parking || "미등록"}`;
   locEl("loc-complex-title").textContent = `${cx.name} · 3D 위치 지도`;
-  locEl("loc-complex-addr").textContent = cx.address;
+  locEl("loc-complex-addr").textContent = address;
 
   const pills = locEl("loc-dong-pills");
-  pills.replaceChildren(...Object.entries(cx.buildings).map(([key, b]) => {
+  const count = locMap.complexId === cx.id ? Object.keys(locMap.buildings) : [];
+  const dongs = [...new Set([...(catalog?.dongs || Object.keys(cx.buildings)), ...count, dong])];
+  pills.replaceChildren(...dongs.sort((a, b) => +a - +b).map(key => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "location-dong";
     button.dataset.locDong = key;
     button.setAttribute("aria-pressed", String(key === dong));
-    button.textContent = b.name;
-    button.addEventListener("click", () => setLocationUnit(cx, key, floor, line));
+    button.textContent = `${key}동`;
+    const knownFloor = locMap.complexId === cx.id ? locMap.buildings[key]?.levels : null;
+    button.addEventListener("click", () => setLocationUnit(cx, key, Math.min(floor, knownFloor || floor) * 100 + line));
     return button;
   }));
   const floorSelect = locEl("loc-floor-select");
-  floorSelect.replaceChildren(...Array.from({ length: building.maxFloor }, (_, i) => {
-    const f = building.maxFloor - i;
+  const floorOptions = Math.max(maxFloor, floor);
+  floorSelect.replaceChildren(...Array.from({ length: floorOptions }, (_, i) => {
+    const f = floorOptions - i;
     return new Option(`${f}층`, f, false, f === floor);
   }));
-  const lineSelect = locEl("loc-line-select");
-  lineSelect.replaceChildren(...Object.keys(building.lines).map(l => new Option(`${l}호라인`, l, false, +l === line)));
+  locEl("loc-dong-input").value = dong;
+  locEl("loc-ho-input").value = ho;
 
-  locEl("loc-analysis-unit").textContent = `${building.name} ${ho}호`;
-  locEl("loc-analysis-floor").textContent = `${floor}층 / 최고 ${building.maxFloor}층`;
-  locEl("loc-analysis-line").textContent = info ? `${line}호라인 · ${info.dir}` : `${line}호라인`;
-  const infoItems = GAEUM_INFO_PRESETS[cx.id] || [{ tag: cx.district || "창원", name: cx.address,
-    desc: `${cx.totalUnits}세대 · ${cx.dongCount}개동 · ${cx.moveIn}` }];
+  locEl("loc-analysis-unit").textContent = `${name} ${ho}호`;
+  locEl("loc-analysis-floor").textContent = levels ? `${floor}층 / 지도 자료 최고 ${levels}층` : `${floor}층`;
+  locEl("loc-analysis-line").textContent = `${line}호라인 · ${info?.dir || "향 미확인"}`;
+  const infoItems = GAEUM_INFO_PRESETS[cx.id] || [{ tag: cx.district || "창원", name: address,
+    desc: `${cx.totalUnits}세대 · ${catalog?.dongs?.length || cx.dongCount}개동` }];
   locEl("loc-surroundings-list").replaceChildren(...infoItems.map(item => {
     const card = document.createElement("div");
     card.className = "p-2.5 rounded-xl bg-slate-50 border border-slate-100";
@@ -527,44 +693,68 @@ function renderLocationDetails(cx, unit) {
     return card;
   }));
 
-  const query = encodeURIComponent(`${cx.name} ${building.name}`);
+  const roads = { "1": "대원로 80", "2": "대원로 60", "3": "대원로 79" };
+  const mapQuery = catalog === LOCATION_COMPLEX_MAPS.eileen_daewon && roads[dong[0]]
+    ? `창원시 성산구 ${roads[dong[0]]}` : `${cx.name} ${name}`;
+  const query = encodeURIComponent(mapQuery);
   locEl("loc-naver-map-link").href = `https://map.naver.com/p/search/${query}`;
   locEl("loc-kakao-map-link").href = `https://map.kakao.com/?q=${query}`;
 }
 
 async function renderPageLocation() {
   const cx = getActiveComplex();
+  const changed = locMap.complexId !== cx.id;
+  if (changed) {
+    const catalog = locationCatalog(cx);
+    Object.assign(locMap, {
+      complexId: cx.id, origin: catalog?.center || null, bounds: catalog?.bounds || null,
+      buildings: {}, candidates: {},
+      lastDong: null, loaded: false, editing: null, direction: false
+    });
+  }
   const unit = locationUnit(cx);
   renderLocationDetails(cx, unit);
   try { initLoc3DScene(); } catch (error) { console.warn("Location map unavailable", error); }
   if (!locMap.map) {
     locEl("loc-geocode-status").textContent = "이 브라우저에서 3D 지도를 열 수 없습니다";
-    for (const id of ["btn-loc-focus", "btn-loc-direction", "btn-loc-calibrate"]) locEl(id).disabled = true;
+    locEl("loc-position-note").textContent = "아래 지도 링크에서 위치를 확인할 수 있습니다.";
     return;
   }
-
-  const changed = locMap.complexId !== cx.id;
   if (changed) {
-    Object.assign(locMap, {
-      complexId: cx.id, origin: LOCATION_CENTERS[cx.id] || null, buildings: {},
-      lastDong: null, loaded: false, editing: null, direction: false
-    });
     changeLocationView(locMap.view);
   }
   const dongChanged = locMap.lastDong !== unit.dong;
   locMap.lastDong = unit.dong;
-  drawLocation();
   if (locMap.loaded) {
-    if (dongChanged && locMap.view === "3d") focusLocationUnit();
+    drawLocation();
+    if (dongChanged && locMap.view === "3d" && locMap.selected) focusLocationUnit();
+    else if (dongChanged && locMap.selected) locMap.map.easeTo({ center: locMap.selected.position, duration: 360 });
+    else if (dongChanged) changeLocationView(locMap.view);
     return;
   }
 
-  const pack = await locationPack(cx);
-  if (locMap.complexId !== cx.id || getActiveComplex().id !== cx.id || locMap.loaded) return;
-  Object.assign(locMap, { ...pack, loaded: true });
   drawLocation();
+  const requestId = ++locMap.requestId;
+  const pack = await locationPack(cx);
+  if (getActiveComplex().id !== cx.id || requestId !== locMap.requestId || locMap.loaded) return;
+  Object.assign(locMap, { ...pack, loaded: true });
+  renderLocationDetails(cx, locationUnit(cx));
+  drawLocation();
+  if (locMap.editing) return;
   if (locMap.selected && locMap.view === "3d") focusLocationUnit();
   else changeLocationView(locMap.view);
+}
+
+function locationToggleEdit(mode) {
+  if (!locMap.map) return;
+  locMap.editing = locMap.editing === mode ? null : mode;
+  if (locMap.editing) {
+    locMap.direction = false;
+    changeLocationView("top", mode !== "line" && !!locMap.origin);
+    if (mode === "line") locMap.map.easeTo({ center: locMap.selected.position, zoom: 19.4, pitch: 0, bearing: 0, duration: 420 });
+    if (!locMap.origin && locMap.drag === "rotate") locEl("btn-loc-drag-mode").click();
+  }
+  drawLocation();
 }
 
 function bindLocEvents() {
@@ -572,7 +762,7 @@ function bindLocEvents() {
     locEl(id).addEventListener("click", () => {
       locMap.editing = null;
       changeLocationView(view);
-      updateLocationStatus();
+      drawLocation();
     });
   }
   locEl("btn-loc-focus").addEventListener("click", () => focusLocationUnit());
@@ -585,17 +775,26 @@ function bindLocEvents() {
     }
     drawLocation();
   });
-  locEl("btn-loc-calibrate").addEventListener("click", () => {
-    locMap.editing = locMap.editing ? null : true;
-    if (locMap.editing) {
-      changeLocationView("top", false);
-      locMap.map.easeTo({ center: locMap.selected.position, zoom: 19.4, pitch: 0, bearing: 0, duration: 420 });
-    }
-    updateLocationStatus();
+  locEl("btn-loc-calibrate").addEventListener("click", () => locationToggleEdit("line"));
+  locEl("btn-loc-dong").addEventListener("click", () => locationToggleEdit("dong"));
+  locEl("btn-loc-center").addEventListener("click", () => locationToggleEdit("center"));
+  locEl("btn-loc-clear-dong").addEventListener("click", () => {
+    const cx = getActiveComplex();
+    if (!locationRemember(locationDongKey(cx, locationUnit(cx).dong), null)) return;
+    locMap.editing = null;
+    drawLocation();
+    changeLocationView(locMap.view);
+  });
+  locEl("btn-loc-search").addEventListener("click", () => {
+    const cx = getActiveComplex();
+    if (!locationRemember(locationCenterKey(cx), null)) return;
+    locMap.requests.delete(cx.id);
+    locMap.complexId = null;
+    renderPageLocation();
   });
   locEl("btn-loc-uncalibrate").addEventListener("click", () => {
     const cx = getActiveComplex();
-    localStorage.removeItem(locationCalibrationKey(cx, locationUnit(cx)));
+    if (!locationRemember(locationCalibrationKey(cx, locationUnit(cx)), null)) return;
     locMap.editing = null;
     drawLocation();
     if (locMap.view === "3d") focusLocationUnit();
@@ -624,11 +823,19 @@ function bindLocEvents() {
     else locMap.map.dragPan.disable();
     locEl("btn-loc-drag-mode").textContent = pan ? "손가락: 지도 이동" : "손가락: 360° 회전";
   });
-  for (const id of ["loc-floor-select", "loc-line-select"]) {
-    locEl(id).addEventListener("change", () => {
-      const cx = getActiveComplex();
-      const { dong } = locationUnit(cx);
-      setLocationUnit(cx, dong, +locEl("loc-floor-select").value, +locEl("loc-line-select").value);
-    });
-  }
+  locEl("loc-floor-select").addEventListener("change", () => {
+    const cx = getActiveComplex();
+    const { dong, line } = locationUnit(cx);
+    setLocationUnit(cx, dong, +locEl("loc-floor-select").value * 100 + line);
+  });
+  locEl("loc-unit-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const dong = locationDongNumber(locEl("loc-dong-input").value);
+    const ho = locationHouseNumber(locEl("loc-ho-input").value);
+    if (!dong || !ho) {
+      showToast("동과 호수를 입력해 주세요. 예: 201동 1505호");
+      return;
+    }
+    setLocationUnit(getActiveComplex(), dong, ho);
+  });
 }

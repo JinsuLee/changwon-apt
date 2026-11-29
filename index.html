@@ -10,8 +10,8 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="./location-footprints.js"></script>
-  <script src="./location-map.js"></script>
+  <script src="./location-footprints.js?v=20261129-2"></script>
+  <script src="./location-map.js?v=20261129-2"></script>
   <style>
     #loc-3d-wrap { isolation: isolate; }
     #loc-dong-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
@@ -418,15 +418,17 @@
           <div class="flex items-center gap-2 ml-auto">
             <label for="loc-floor-select" class="text-xs font-semibold text-slate-500">층:</label>
             <select id="loc-floor-select" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-800"></select>
-            <label for="loc-line-select" class="text-xs font-semibold text-slate-500">라인:</label>
-            <select id="loc-line-select" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-800">
-              <option value="1">1호라인</option>
-              <option value="2">2호라인</option>
-              <option value="3">3호라인</option>
-              <option value="4">4호라인</option>
-            </select>
           </div>
         </div>
+        <form id="loc-unit-form" class="flex flex-wrap items-end gap-2">
+          <label class="text-xs font-semibold text-slate-700">동
+            <input id="loc-dong-input" inputmode="numeric" maxlength="6" class="block mt-1 w-20 px-2 py-1.5 rounded-lg border border-slate-300" placeholder="201" required />
+          </label>
+          <label class="text-xs font-semibold text-slate-700">호수
+            <input id="loc-ho-input" inputmode="numeric" maxlength="7" class="block mt-1 w-24 px-2 py-1.5 rounded-lg border border-slate-300" placeholder="1505" required />
+          </label>
+          <button type="submit" class="px-3 py-1.5 rounded-lg bg-blue-700 text-white text-xs font-bold">지도에서 조회</button>
+        </form>
       </div>
 
       <!-- Main 3D Map Canvas + Side Context Panel -->
@@ -467,7 +469,7 @@
             <!-- Legend Overlay -->
             <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 bg-slate-950/75 backdrop-blur text-white text-[11px] px-3 py-2 rounded-xl border border-white/10 pointer-events-none">
               <div class="flex flex-wrap items-center gap-3">
-                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block shadow"></span>선택 세대</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block shadow"></span>선택 동·층·호</span>
                 <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-sky-100 border border-blue-400 inline-block"></span>아파트 동</span>
                 <span id="loc-geocode-status" role="status" class="text-[10px] text-emerald-300 font-semibold">실제 OpenStreetMap 3D 지도 연동</span>
               </div>
@@ -492,9 +494,13 @@
               <button id="btn-loc-direction" type="button" aria-pressed="false" disabled class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-xs font-semibold">조망 방향</button>
               <button id="btn-loc-calibrate" type="button" disabled class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-800 text-xs font-semibold">호라인 위치 지정</button>
               <button id="btn-loc-uncalibrate" type="button" hidden class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-xs font-semibold">지정 위치 초기화</button>
+              <button id="btn-loc-dong" type="button" hidden class="px-2.5 py-1.5 rounded-lg bg-teal-50 text-teal-800 text-xs font-semibold">동 위치 지정</button>
+              <button id="btn-loc-clear-dong" type="button" hidden class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-xs font-semibold">지정한 동 위치 삭제</button>
+              <button id="btn-loc-center" type="button" hidden class="px-2.5 py-1.5 rounded-lg bg-teal-50 text-teal-800 text-xs font-semibold">단지 위치 지정</button>
+              <button id="btn-loc-search" type="button" hidden class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-xs font-semibold">주소 다시 검색</button>
             </div>
             <p id="loc-position-note" class="text-xs font-semibold text-slate-700"></p>
-            <p class="text-[11px] text-slate-500">호라인 위치는 단지 배치도와 대조해 이 브라우저에 저장할 수 있습니다. 조망 방향은 앱에 등록된 향을 기준으로 표시합니다. 실제 시야와 차폐는 현장에서 확인하세요.</p>
+            <p class="text-[11px] text-slate-500">호라인과 동 위치는 단지 배치도와 대조해 이 브라우저에 저장할 수 있습니다. 선택층의 높이는 추정값입니다.</p>
           </div>
 
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
@@ -1518,6 +1524,12 @@
       { id: "lotte_forest2", district: "의창구", name: "창원 롯데캐슬 포레스트 2단지", shortName: "롯데포레스트2", address: "경남 창원시 의창구 사화동 162 (2블록)", roadAddr: "경남 창원시 의창구 사화동 162", totalUnits: 998, dongCount: 8, moveIn: "2026.02 (신축)", floorRange: "최고 29층", maxFloor: 29, parking: "1.40대", repPyung: 33, sale: 5.85, dongs: ["201","202","203","204","205","206","207","208"] }
     ];
     EXTRA_CHANGWON_COMPLEXES.forEach(cfg => {
+      const mapData = typeof LOCATION_COMPLEX_MAPS !== "undefined" ? LOCATION_COMPLEX_MAPS[cfg.id] : null;
+      if (mapData?.address) cfg.address = cfg.roadAddr = mapData.address;
+      if (cfg.id === "eileen_daewon" && mapData?.dongs) {
+        cfg.dongs = mapData.dongs;
+        cfg.floors = mapData.dongs.map(dong => mapData.buildings[dong].levels);
+      }
       DEFAULT_COMPLEXES[cfg.id] = buildChangwonComplex(cfg);
     });
 
@@ -1626,6 +1638,15 @@
             if (state.complexes[k]) {
               state.complexes[k].district = DEFAULT_COMPLEXES[k].district;
               if (DEFAULT_COMPLEXES[k].roadAddr) state.complexes[k].roadAddr = DEFAULT_COMPLEXES[k].roadAddr;
+              const mapData = typeof LOCATION_COMPLEX_MAPS !== "undefined" ? LOCATION_COMPLEX_MAPS[k] : null;
+              if (mapData?.address) state.complexes[k].address = mapData.address;
+              if (k === "eileen_daewon" && mapData?.dongs) {
+                const existing = state.complexes[k].buildings || {};
+                state.complexes[k].buildings = Object.fromEntries(mapData.dongs.map(dong => {
+                  const base = DEFAULT_COMPLEXES[k].buildings[dong];
+                  return [dong, { ...base, ...existing[dong], maxFloor: base.maxFloor }];
+                }));
+              }
             }
           });
         }
@@ -2512,6 +2533,11 @@
       state.dealType = item.deal || "매매";
       state.askingPrice = item.agentPrice || item.price || 7.5;
       state.memo = item.memo || "";
+      const mapDong = locationDongNumber(item.dong);
+      const mapHo = locationHouseNumber(item.ho);
+      locMap.selection = page === "location" && mapDong && mapHo
+        ? { complexId: state.activeComplexId, dong: mapDong, ho: mapHo }
+        : null;
       syncFormInputs();
       switchPage(page);
     }
@@ -3185,6 +3211,7 @@
       });
 
       if (page === "unit") {
+        locMap.selection = null;
         renderPage1();
         setTimeout(() => window.dispatchEvent(new Event("resize")), 60);
       } else if (page === "location") {
@@ -3246,6 +3273,7 @@
 
       // Complex Switcher
       document.getElementById("complex-selector").addEventListener("change", e => {
+        locMap.selection = null;
         state.activeComplexId = e.target.value;
         const cx = getActiveComplex();
         const firstDong = Object.keys(cx.buildings)[0];
