@@ -68,7 +68,7 @@ function locationUnit(cx) {
   const floor = Math.floor(ho / 100);
   const line = ho % 100;
   const profile = unitProfile(cx, currentDong, ho);
-  const info = { ...profile.real, azimuth: profile.azimuth };
+  const info = { ...profile.real, azimuth: profile.azimuth, bearing: profile.bearing };
   return { dong: currentDong, name: currentDong === "example" ? "예시 동" : `${currentDong}동`, floor, line, ho, info, levels, maxFloor };
 }
 
@@ -101,6 +101,31 @@ function locationRingInfo(ring) {
     return { x, y, dx, dy, length, nx: winding * dy / length, ny: -winding * dx / length };
   }).filter(edge => edge.length > 0.1);
   return { center, edges, toMeters, fromMeters };
+}
+
+const mappedBearingCache = new WeakMap();
+
+function mapEdgeAzimuth(edge) {
+  return (Math.atan2(edge.nx, edge.ny) * 180 / Math.PI + 360) % 360;
+}
+
+function measureMappedBearing(ring, target) {
+  if (!mappedBearingCache.has(ring)) mappedBearingCache.set(ring, new Map());
+  const cache = mappedBearingCache.get(ring);
+  if (cache.has(target)) return cache.get(target);
+  let east = 0;
+  let north = 0;
+  let length = 0;
+  for (const edge of locationRingInfo(ring).edges) {
+    const difference = Math.abs((mapEdgeAzimuth(edge) - target + 540) % 360 - 180);
+    if (difference > 6 || edge.length < 2) continue;
+    east += edge.nx * edge.length;
+    north += edge.ny * edge.length;
+    length += edge.length;
+  }
+  const result = length >= 5 ? Math.round((Math.atan2(east, north) * 180 / Math.PI + 360) % 360) % 360 : null;
+  cache.set(target, result);
+  return result;
 }
 
 function locationInside(point, ring) {
@@ -146,7 +171,8 @@ function locationFacade(shape, unit, savedPoint) {
   const position = shape.fromMeters([edge.x + edge.dx * t + edge.nx * 0.9, edge.y + edge.dy * t + edge.ny * 0.9]);
   return {
     position, ring: locationFacadeRibbon(shape, edge, start, end, -0.25, 0.9),
-    bearing: (Math.atan2(edge.nx, edge.ny) * 180 / Math.PI + 540) % 360
+    bearing: (mapEdgeAzimuth(edge) + 180) % 360,
+    windowBearing: Math.round(mapEdgeAzimuth(edge)) % 360
   };
 }
 
@@ -154,9 +180,21 @@ function locationCalibrationKey(cx, unit) {
   return `location-line-v1:${cx.id}:${unit.dong}:${unit.line}`;
 }
 
+function locationBearingKey(cx, unit) {
+  return `location-window-v1:${cx.id}:${unit.dong}:${unit.ho}`;
+}
+
 function locationCalibration(cx, unit) {
-  const point = locationSavedValue(locationCalibrationKey(cx, unit));
-  return locationPointValid(point) ? point : null;
+  const precise = locationSavedValue(locationBearingKey(cx, unit))?.point;
+  if (locationPointValid(precise)) return precise;
+  const legacy = locationSavedValue(locationCalibrationKey(cx, unit));
+  return locationPointValid(legacy) ? legacy : null;
+}
+
+function locationRegisteredBearing(cx, unit) {
+  const saved = locationSavedValue(locationBearingKey(cx, unit));
+  return locationPointValid(saved?.point) && Number.isInteger(saved.azimuth)
+    && saved.azimuth >= 0 && saved.azimuth < 360 ? saved.azimuth : undefined;
 }
 
 function locationSavedValue(key) {
@@ -460,7 +498,7 @@ function updateLocationStatus() {
   if (selected) {
     const dongStatus = selected.user ? "사용자 지정 동" : "지도 자료로 동 위치 확인";
     message = selected.calibrated ? "사용자 지정 호라인 · 높이 추정"
-      : selected.facade ? `${dongStatus} · 호라인 및 높이 추정`
+      : selected.facade ? `${dongStatus} · 방향과 일치하는 외벽 · 창 위치 미확인`
         : selected.floorKnown ? `${dongStatus} · 선택층 높이 추정 · 호라인 미확인`
           : `${dongStatus} · 층 및 호라인 위치 미확인`;
   }
@@ -472,7 +510,7 @@ function updateLocationStatus() {
   locEl("btn-loc-focus").disabled = !selected;
   locEl("btn-loc-direction").disabled = !selected?.facade || !Number.isFinite(unit.info?.azimuth);
   locEl("btn-loc-calibrate").disabled = !selected?.footprint || !selected.floorKnown;
-  locEl("btn-loc-calibrate").textContent = locMap.editing === "line" ? "호라인 지정 취소" : "호라인 위치 지정";
+  locEl("btn-loc-calibrate").textContent = locMap.editing === "line" ? "외벽 지정 취소" : "거실 쪽 외벽 지정";
   locEl("btn-loc-uncalibrate").hidden = !selected?.calibrated;
   locEl("btn-loc-dong").hidden = !locMap.origin || !!locMap.buildings[unit.dong];
   locEl("btn-loc-dong").textContent = locMap.editing === "dong" ? "동 지정 취소" : "동 위치 지정";
@@ -564,16 +602,17 @@ function mapLocationClick(event) {
   if (!ring) return;
   const shape = locationRingInfo(ring);
   const [dx, dy] = shape.toMeters(position);
-  if (!locationInside(position, ring)) {
-    const facade = locationFacade(shape, unit, position);
-    const [x, y] = shape.toMeters(facade.position);
-    if (Math.hypot(x - dx, y - dy) > 4) {
-      showToast(`${unit.name}의 외벽 근처를 선택해 주세요.`);
-      return;
-    }
+  const facade = locationFacade(shape, unit, position);
+  if (!facade) return;
+  const [x, y] = shape.toMeters(facade.position);
+  if (Math.hypot(x - dx, y - dy) > 4) {
+    showToast(`${unit.name}의 거실 쪽 외벽 근처를 선택해 주세요.`);
+    return;
   }
-  if (!locationRemember(locationCalibrationKey(cx, unit), position)) return;
+  const value = { point: position, azimuth: facade.windowBearing };
+  if (!locationRemember(locationBearingKey(cx, unit), value)) return;
   locMap.editing = null;
+  renderLocationDetails(cx, locationUnit(cx));
   drawLocation();
   focusLocationUnit();
 }
@@ -651,7 +690,9 @@ function renderLocationDetails(cx, unit) {
   const catalog = locationCatalog(cx);
   const address = catalog?.address || cx.roadAddr || cx.address;
   locEl("loc-unit-badge").textContent = `${name} ${ho}호 (${floor}층)`;
-  locEl("loc-dir-badge").textContent = info ? `${info.dir} · ${info.bay} ${info.layout}` : "향 미등록";
+  locEl("loc-dir-badge").textContent = [
+    info.bearing ? compassText(info.azimuth) : "거실 방향 미확인", info.bay, info.layout
+  ].filter(Boolean).join(" · ");
   locEl("loc-parking-badge").textContent = `세대당 주차 ${cx.parking || "미등록"}`;
   locEl("loc-complex-title").textContent = `${cx.name} · 3D 위치 지도`;
   locEl("loc-complex-addr").textContent = address;
@@ -681,7 +722,7 @@ function renderLocationDetails(cx, unit) {
 
   locEl("loc-analysis-unit").textContent = `${name} ${ho}호`;
   locEl("loc-analysis-floor").textContent = levels ? `${floor}층 / 지도 자료 최고 ${levels}층` : `${floor}층`;
-  locEl("loc-analysis-line").textContent = `${line}호라인 · ${info?.dir || "향 미확인"}`;
+  locEl("loc-analysis-line").textContent = `${line}호라인 · ${info.bearing ? compassText(info.azimuth) : "거실 방향 미확인"}`;
   const infoItems = GAEUM_INFO_PRESETS[cx.id] || [{ tag: cx.district || "창원", name: address,
     desc: `${cx.totalUnits}세대 · ${catalog?.dongs?.length || cx.dongCount}개동` }];
   locEl("loc-surroundings-list").replaceChildren(...infoItems.map(item => {
@@ -797,8 +838,12 @@ function bindLocEvents() {
   });
   locEl("btn-loc-uncalibrate").addEventListener("click", () => {
     const cx = getActiveComplex();
-    if (!locationRemember(locationCalibrationKey(cx, locationUnit(cx)), null)) return;
+    const unit = locationUnit(cx);
+    const precise = locationBearingKey(cx, unit);
+    const key = locationSavedValue(precise) ? precise : locationCalibrationKey(cx, unit);
+    if (!locationRemember(key, null)) return;
     locMap.editing = null;
+    renderLocationDetails(cx, locationUnit(cx));
     drawLocation();
     if (locMap.view === "3d") focusLocationUnit();
   });

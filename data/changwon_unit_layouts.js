@@ -119,5 +119,46 @@ const CHANGWON_UNIT_LAYOUTS = {
       "107": {"1": {"type": "59A", "minFloor": 2, "maxFloor": 22}, "2": {"type": "59B", "minFloor": 2, "maxFloor": 22}, "3": {"type": "59A", "minFloor": 2, "maxFloor": 22}, "4": {"type": "59A", "minFloor": 2, "maxFloor": 22}},
       "108": {"1": {"type": "59A", "minFloor": 2, "maxFloor": 29}, "2": {"type": "59B", "minFloor": 2, "maxFloor": 29}, "3": {"type": "59A", "minFloor": 2, "maxFloor": 29}, "4": {"type": "84A", "minFloor": 2, "maxFloor": 28}, "5": {"type": "84A", "minFloor": 2, "maxFloor": 28}}
     }
+  },
+  lotte_forest1: {
+    completeDongs: ["101", "102", "103", "104", "105", "106", "107"],
+    source: "https://www.lottecastle.co.kr/APT/AT00388/13654/arrange/view.do",
+    types: {
+      "84A": {"type": "84A", "area": 84.9871, "supply": 111.1463, "pyung": 33, "bay": "4Bay", "layout": "판상형", "plan": "https://www.lottecastle.co.kr/APT/AT00388/13660/plane/view.do"},
+      "84B": {"type": "84B", "area": 84.9928, "supply": 112.0384, "pyung": 33, "bay": "4Bay", "layout": "판상형", "plan": "https://www.lottecastle.co.kr/APT/AT00388/13636/plane/view.do"},
+      "84C": {"type": "84C", "area": 84.9995, "supply": 111.4402, "pyung": 33, "bay": "2Bay", "layout": "타워형", "plan": "https://www.lottecastle.co.kr/APT/AT00388/13637/plane/view.do"},
+      "84D": {"type": "84D", "area": 84.9911, "supply": 111.3127, "pyung": 33, "bay": "4Bay", "layout": "판상형", "plan": "https://www.lottecastle.co.kr/APT/AT00388/13638/plane/view.do"},
+      "102": {"type": "102", "area": 102.9959, "supply": 134.3953, "pyung": 40, "bay": "4Bay", "layout": "판상형", "plan": "https://www.lottecastle.co.kr/APT/AT00388/13639/plane/view.do"}
+    },
+    dongs: {
+      "101": {"1": {"type": "102", "minFloor": 1, "maxFloor": 29}, "2": {"type": "84B", "minFloor": 1, "maxFloor": 29}, "3": {"type": "84A", "minFloor": 2, "maxFloor": 29}, "4": {"type": "84A", "minFloor": 1, "maxFloor": 29}, "5": {"type": "84C", "minFloor": 1, "maxFloor": 29}},
+      "102": {"1": {"type": "102", "minFloor": 1, "maxFloor": 29}, "2": {"type": "84B", "minFloor": 1, "maxFloor": 29}, "3": {"type": "84A", "minFloor": 2, "maxFloor": 29}, "4": {"type": "84A", "minFloor": 1, "maxFloor": 29}, "5": {"type": "84C", "minFloor": 1, "maxFloor": 29}},
+      "103": {"1": {"type": "102", "minFloor": 1, "maxFloor": 29}, "2": {"type": "84B", "minFloor": 1, "maxFloor": 29}, "3": {"type": "84A", "minFloor": 2, "maxFloor": 29}, "4": {"type": "84A", "minFloor": 1, "maxFloor": 29}, "5": {"type": "84C", "minFloor": 1, "maxFloor": 29}},
+      "104": {"1": {"type": "84D", "minFloor": 1, "maxFloor": 29}, "2": {"type": "84B", "minFloor": 1, "maxFloor": 29}, "3": {"type": "84A", "minFloor": 2, "maxFloor": 29}, "4": {"type": "84A", "minFloor": 1, "maxFloor": 27}, "5": {"type": "84C", "minFloor": 2, "maxFloor": 27}},
+      "105": {"1": {"type": "102", "minFloor": 1, "maxFloor": 29}, "2": {"type": "84B", "minFloor": 1, "maxFloor": 29}, "3": {"type": "84A", "minFloor": 2, "maxFloor": 29}, "4": {"type": "84A", "minFloor": 1, "maxFloor": 29}, "5": {"type": "84A", "minFloor": 1, "maxFloor": 29}},
+      "106": {"1": {"type": "84A", "minFloor": 1, "maxFloor": 29}, "2": {"type": "84B", "minFloor": 1, "maxFloor": 29}, "3": {"type": "84A", "minFloor": 2, "maxFloor": 29}, "4": {"type": "84A", "minFloor": 1, "maxFloor": 29}, "5": {"type": "84C", "minFloor": 1, "maxFloor": 29}},
+      "107": {"1": {"type": "84D", "minFloor": 2, "maxFloor": 26}, "2": {"type": "84B", "minFloor": 1, "maxFloor": 26}, "3": {"type": "84A", "minFloor": 1, "maxFloor": 29}, "4": {"type": "84C", "minFloor": 2, "maxFloor": 29}}
+    }
+  },
+  lotte_forest2: {
+    completeDongs: ["201", "202", "203", "204", "205", "206", "207", "208"],
+    source: "https://www.lottecastle.co.kr/APT/AT00388/13655/arrange/view.do",
+    types: {
+      "84A": {"type": "84A", "area": 84.9871, "supply": 110.969, "pyung": 33, "bay": "4Bay", "layout": "판상형", "plan": "https://www.lottecastle.co.kr/APT/AT00388/13662/plane/view.do"},
+      "84B": {"type": "84B", "area": 84.9928, "supply": 111.8611, "pyung": 33, "bay": "4Bay", "layout": "판상형", "plan": "https://www.lottecastle.co.kr/APT/AT00388/13663/plane/view.do"},
+      "84C": {"type": "84C", "area": 84.9995, "supply": 111.2629, "pyung": 33, "bay": "2Bay", "layout": "타워형", "plan": "https://www.lottecastle.co.kr/APT/AT00388/13664/plane/view.do"},
+      "84D": {"type": "84D", "area": 84.9911, "supply": 111.1354, "pyung": 33, "bay": "4Bay", "layout": "판상형", "plan": "https://www.lottecastle.co.kr/APT/AT00388/13665/plane/view.do"},
+      "102": {"type": "102", "area": 102.9959, "supply": 134.1805, "pyung": 40, "bay": "4Bay", "layout": "판상형", "plan": "https://www.lottecastle.co.kr/APT/AT00388/13666/plane/view.do"}
+    },
+    dongs: {
+      "201": {"1": {"type": "102", "minFloor": 2, "maxFloor": 29}, "2": {"type": "84B", "minFloor": 1, "maxFloor": 29}, "3": {"type": "84A", "minFloor": 1, "maxFloor": 24}, "4": {"type": "84A", "minFloor": 1, "maxFloor": 24}},
+      "202": {"1": {"type": "84D", "minFloor": 1, "maxFloor": 29}, "2": {"type": "84B", "minFloor": 1, "maxFloor": 29}, "3": {"type": "84A", "minFloor": 2, "maxFloor": 29}, "4": {"type": "84C", "minFloor": 1, "maxFloor": 29}},
+      "203": {"1": {"type": "84D", "minFloor": 1, "maxFloor": 24}, "2": {"type": "84B", "minFloor": 1, "maxFloor": 24}, "3": {"type": "84A", "minFloor": 2, "maxFloor": 29}, "4": {"type": "84A", "minFloor": 1, "maxFloor": 29}, "5": {"type": "84C", "minFloor": 1, "maxFloor": 29}},
+      "204": {"1": {"type": "84D", "minFloor": 1, "maxFloor": 24}, "2": {"type": "84B", "minFloor": 1, "maxFloor": 24}, "3": {"type": "84A", "minFloor": 2, "maxFloor": 26}, "4": {"type": "84C", "minFloor": 1, "maxFloor": 26}},
+      "205": {"1": {"type": "102", "minFloor": 1, "maxFloor": 29}, "2": {"type": "84B", "minFloor": 1, "maxFloor": 29}, "3": {"type": "84A", "minFloor": 2, "maxFloor": 29}, "4": {"type": "84A", "minFloor": 1, "maxFloor": 29}, "5": {"type": "84C", "minFloor": 2, "maxFloor": 29}},
+      "206": {"1": {"type": "102", "minFloor": 1, "maxFloor": 29}, "2": {"type": "84B", "minFloor": 1, "maxFloor": 29}, "3": {"type": "84A", "minFloor": 2, "maxFloor": 29}, "4": {"type": "84C", "minFloor": 1, "maxFloor": 29}},
+      "207": {"1": {"type": "102", "minFloor": 1, "maxFloor": 29}, "2": {"type": "84B", "minFloor": 1, "maxFloor": 29}, "3": {"type": "84A", "minFloor": 2, "maxFloor": 29}, "4": {"type": "84A", "minFloor": 2, "maxFloor": 29}, "5": {"type": "84C", "minFloor": 1, "maxFloor": 29}},
+      "208": {"1": {"type": "102", "minFloor": 1, "maxFloor": 29}, "2": {"type": "84B", "minFloor": 1, "maxFloor": 29}, "3": {"type": "84A", "minFloor": 2, "maxFloor": 29}, "4": {"type": "84A", "minFloor": 1, "maxFloor": 29}, "5": {"type": "84A", "minFloor": 1, "maxFloor": 29}}
+    }
   }
 };
