@@ -3096,6 +3096,8 @@
     const priceEscape = value => String(value ?? "").replace(/[&<>"']/g, ch =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
     const areaLabel = area => `전용 ${area}㎡`;
+    const eokFormatter = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 });
+    const formatPriceInEok = value => `${eokFormatter.format(value)}억`;
 
     function transactionKey({ date, type, dong, floor, price }) {
       return JSON.stringify([date, type, dong, floor, price]);
@@ -3235,7 +3237,7 @@
       }];
       if (state.askingPrice > 0) {
         datasets.push({
-          label: `내 입력 호가 (${state.askingPrice.toFixed(2)}억)`,
+          label: `내 입력 호가 (${formatPriceInEok(state.askingPrice)})`,
           data: history.map(() => state.askingPrice),
           borderColor: "#ef4444",
           borderWidth: 1.5,
@@ -3254,11 +3256,11 @@
             legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } },
             tooltip: { callbacks: { label: c => {
               const count = c.datasetIndex === 0 && history[c.dataIndex].count;
-              return `${c.parsed.y.toFixed(2)}억원${count ? ` · 거래 ${count}건` : ""}`;
+              return `${formatPriceInEok(c.parsed.y)}원${count ? ` · 거래 ${count}건` : ""}`;
             } } }
           },
           scales: {
-            y: { ticks: { callback: v => v + "억", font: { size: 11 } }, grid: { color: "#f1f5f9" } },
+            y: { ticks: { callback: formatPriceInEok, precision: 2, font: { size: 11 } }, grid: { color: "#f1f5f9" } },
             x: { ticks: { maxTicksLimit: 7, maxRotation: 0, font: { size: 10 } }, grid: { display: false } }
           }
         }
@@ -3288,10 +3290,10 @@
           maintainAspectRatio: false,
           plugins: {
             legend: { display: false },
-            tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y.toFixed(2)}억` } }
+            tooltip: { callbacks: { label: c => `${c.dataset.label}: ${formatPriceInEok(c.parsed.y)}` } }
           },
           scales: {
-            y: { suggestedMin: 5.8, suggestedMax: 8.5, ticks: { callback: v => v + "억", font: { size: 11 } }, grid: { color: "#f1f5f9" } },
+            y: { suggestedMin: 5.8, suggestedMax: 8.5, ticks: { callback: formatPriceInEok, precision: 2, font: { size: 11 } }, grid: { color: "#f1f5f9" } },
             x: { ticks: { font: { size: 11 } }, grid: { display: false } }
           }
         }
@@ -3368,7 +3370,7 @@
             </td>
             <td class="py-2.5 px-3 text-slate-600">${priceEscape(t.dong)}</td>
             <td class="py-2.5 px-3 text-slate-600">${priceEscape(t.floor)}층</td>
-            <td class="py-2.5 px-3 text-right font-bold text-slate-900">${MarketData.formatPrice(amount)}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-slate-900" title="${MarketData.formatPrice(amount)}">${formatPriceInEok(amount / 10000)}</td>
             <td class="py-2.5 px-3 text-right text-slate-500">${t.area ? Math.round(amount * 3.3058 / t.area).toLocaleString("ko-KR") + "만" : "—"}</td>
           </tr>
         `;
