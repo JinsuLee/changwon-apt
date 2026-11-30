@@ -18,6 +18,7 @@ DISTRICTS = {"48123": "창원시 성산구", "48121": "창원시 의창구"}
 SERVICES = {"sales": "RTMSDataSvcAptTrade", "jeonse": "RTMSDataSvcAptRent"}
 OUTPUT = Path(__file__).resolve().parent / "data" / "changwon_live.json"
 KST = dt.timezone(dt.timedelta(hours=9))
+SALES_HISTORY_MONTHS = 60
 
 
 class ApiError(ValueError):
@@ -135,9 +136,10 @@ def main():
         raise SystemExit("환경변수 DATA_GO_KR_KEY 가 설정되지 않았습니다.")
     today = dt.datetime.now(KST).date()
     recent = shift_months(today, -3)
-    start = shift_months(recent, -24)
+    comparison_start = shift_months(recent, -24)
+    history_start = shift_months(today.replace(day=1), 1 - SALES_HISTORY_MONTHS)
     try:
-        sales = collect("sales", start, today)
+        sales = collect("sales", history_start, today)
     except ApiError as error:
         raise SystemExit(f"{error} · 기존 데이터를 유지합니다.") from None
 
@@ -166,13 +168,15 @@ def main():
         complexes.append(item)
 
     payload = {
-        "schema": 2, "updatedAt": today.isoformat(), "historyStart": start.isoformat(),
-        "recentStart": recent.isoformat(), "jeonseUpdatedAt": jeonse_date, "complexes": complexes,
+        "schema": 2, "updatedAt": today.isoformat(), "historyStart": history_start.isoformat(),
+        "comparisonStart": comparison_start.isoformat(), "recentStart": recent.isoformat(),
+        "jeonseUpdatedAt": jeonse_date, "complexes": complexes,
     }
     temp = OUTPUT.with_suffix(".tmp")
     temp.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     temp.replace(OUTPUT)
-    print(f"Saved {len(complexes)} complexes, {sum(map(len, sales.values()))} sales")
+    print(f"Saved {len(complexes)} complexes, {sum(map(len, sales.values()))} sales "
+          f"({history_start:%Y-%m} through {today:%Y-%m})")
     for code, district in DISTRICTS.items():
         count = sum(len(rows) for key, rows in sales.items() if key[0] == code)
         print(f"{district}: {count} sales")

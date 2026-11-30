@@ -166,8 +166,32 @@ const MarketData = (() => {
       || Math.abs(a.area - preferredArea) - Math.abs(b.area - preferredArea) || b.n - a.n);
   }
 
+  const monthIndex = date => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
+  const monthLabel = month => `${Math.floor(month / 12)}-${String(month % 12 + 1).padStart(2, "0")}`;
+
+  function monthlyHistory(rows, payload, range) {
+    const last = monthIndex(payload.updatedAt);
+    const span = { "5y": 60, "3y": 36 }[range];
+    const first = span ? last - span + 1 : monthIndex(payload.historyStart);
+    const buckets = new Map();
+    for (const [date, , amount, , broker] of rows) {
+      const month = monthIndex(date);
+      if (broker === 0 || month < first || month > last) continue;
+      const bucket = buckets.get(month) || { count: 0, sum: 0 };
+      bucket.count += 1;
+      bucket.sum += amount;
+      buckets.set(month, bucket);
+    }
+    return Array.from({ length: last - first + 1 }, (_, offset) => {
+      const month = first + offset;
+      const { count, sum } = buckets.get(month) || { count: 0, sum: 0 };
+      return { label: monthLabel(month), count, price: count ? sum / count / 10000 : null };
+    });
+  }
+
   function trends(item, payload, band) {
-    const rows = (item.sales || []).filter(row => row[4] === 1 && row[3] > 2 && row[0] >= payload.historyStart
+    const comparisonStart = payload.comparisonStart || payload.historyStart;
+    const rows = (item.sales || []).filter(row => row[4] === 1 && row[3] > 2 && row[0] >= comparisonStart
       && (band === "all" || areaBand(row[1]) === band));
     return [...byArea(rows)].flatMap(([area, sales]) => {
       const baseline = sales.filter(row => row[0] < payload.recentStart);
@@ -180,5 +204,5 @@ const MarketData = (() => {
     });
   }
 
-  return { identity, match, legalDong, areaBand, areaFilters, formatPrice, statistics, trends };
+  return { identity, match, legalDong, areaBand, areaFilters, formatPrice, statistics, monthlyHistory, trends };
 })();
