@@ -16,6 +16,7 @@
   <script src="./data/changwon_window_bearings.js?v=20261129-bearing"></script>
   <script src="./location-map.js?v=20261129-bearing"></script>
   <script src="./school-map.js?v=20261129-stairs"></script>
+  <script src="./market-data.js?v=20261130"></script>
   <style>
     #loc-3d-wrap { isolation: isolate; }
     #loc-dong-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
@@ -555,7 +556,7 @@
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 id="pyung-strip-title" class="text-sm font-bold text-slate-900">단지 평형별 매매·전세 시세 (2026.11 기준)</h3>
-          <span class="text-[11px] text-slate-500">앱에 등록된 참고값</span>
+          <span id="pyung-price-source" class="text-xs text-slate-500"></span>
         </div>
         <div id="pyung-price-strip" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
       </div>
@@ -587,7 +588,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h3 class="text-sm sm:text-base font-bold text-slate-900">가음동 참고 비교 · 전용 84㎡</h3>
-              <p class="text-[11px] text-slate-500">2024년 상반기 ~ 2026년 하반기 주요 단지 중간값 추이 (억원)</p>
+              <p class="text-[11px] text-slate-500">앱에 등록된 기존 참고값 · 2024년 상반기 ~ 2026년 하반기 (억원)</p>
             </div>
           </div>
           <div class="flex flex-wrap gap-2 mb-2 text-xs" id="rival-toggles">
@@ -623,7 +624,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h3 class="text-sm sm:text-base font-bold text-slate-900">가음동 주요 아파트 평당가 비교 (상위 7개 단지)</h3>
-            <p class="text-[11px] text-slate-500">현재 선택된 단지가 파란색 막대로 강조 표시됩니다 (만원/평)</p>
+            <p class="text-[11px] text-slate-500">앱에 등록된 기존 참고값 · 파란색 막대는 선택 단지 (만원/평)</p>
           </div>
           <span id="gaeum-highlight-badge" class="text-xs font-semibold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg">더샵 2단지: 2,296만원/평</span>
         </div>
@@ -642,10 +643,7 @@
           <div class="flex flex-wrap items-center gap-2">
             <select id="tx-pyung-filter" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium">
               <option value="ALL">전체 평형</option>
-              <option value="24평">24평</option>
-              <option value="28평">28~30평</option>
-              <option value="33평">33평</option>
-              <option value="39평">39평</option>
+
             </select>
             <select id="tx-sort" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium">
               <option value="date_desc">최신 계약순</option>
@@ -701,13 +699,39 @@
                 <th class="py-2.5 px-3 font-semibold">동</th>
                 <th class="py-2.5 px-3 font-semibold">층</th>
                 <th class="py-2.5 px-3 font-semibold text-right">실거래가</th>
-                <th class="py-2.5 px-3 font-semibold text-right">평당가</th>
+                <th class="py-2.5 px-3 font-semibold text-right">전용 평당가</th>
               </tr>
             </thead>
             <tbody id="tx-table-body" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
+        <button id="tx-show-more" type="button" hidden class="mx-auto rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">거래 더 보기</button>
       </div>
+
+
+      <section aria-labelledby="neighborhood-market-title" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h3 id="neighborhood-market-title" class="text-base sm:text-lg font-bold text-slate-900">같은 법정동 매매가 비교</h3>
+            <p id="neighborhood-market-note" class="mt-1 text-sm text-slate-600"></p>
+          </div>
+          <label class="flex items-center gap-2 text-sm text-slate-700">
+            정렬
+            <select id="neighborhood-market-sort" class="rounded-lg border border-slate-300 bg-white px-2 py-1.5">
+              <option value="amount">하락액순</option>
+              <option value="percent">하락률순</option>
+            </select>
+          </label>
+        </div>
+        <div id="neighborhood-market-area" class="flex flex-wrap gap-2 my-4" aria-label="전용면적 필터"></div>
+        <div id="neighborhood-market-list" class="grid gap-3" aria-live="polite"></div>
+        <details class="mt-4 text-sm text-slate-600">
+          <summary class="cursor-pointer font-medium">비교 기준과 출처</summary>
+          <p class="mt-1 leading-relaxed">계약일 기준 최근 3개월의 마지막 거래를 그 직전 2년 최고가와 같은 전용면적에서 비교합니다. 비교에는 3층 이상 중개거래를 사용합니다. 단지마다 기준에 맞는 면적 가운데 하락 폭이 가장 큰 면적을 표시합니다. 같은 날짜에 여러 건이면 가장 높은 금액을 표시합니다.</p>
+          <p id="neighborhood-market-source" class="mt-1 leading-relaxed"></p>
+          <a class="inline-block mt-1 text-blue-700 underline" href="https://rt.molit.go.kr/" target="_blank" rel="noopener">국토교통부 실거래가 공개시스템</a>
+        </details>
+      </section>
 
     </section>
 
@@ -1730,8 +1754,11 @@
     let yearlyChart = null;
     let rivalChart = null;
     let gaeumChart = null;
-    let liveMarketDate = "";
-    const liveMarket = new Map();
+    let liveMarketPayload = null;
+    let liveMarket = new Map();
+    let transactionLimit = 25;
+    let neighborhoodBand = "80to90";
+    let neighborhoodSort = "amount";
     const generatedComplexIds = new Set([...EXTRA_CHANGWON_COMPLEXES, ...CHANGWON_APARTMENTS.entries].map(complex => complex.id));
 
     function getActiveComplex() {
@@ -2625,8 +2652,8 @@
           </div>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 p-3">
-          <p class="text-[11px] text-slate-500">${cx.catalogOnly ? "최근 실거래" : `${cx.repPyung}평 최근 실거래`}</p>
-          <p class="text-sm font-bold text-blue-700 mt-0.5">${cx.recentTxLabel}</p>
+          <p class="text-[11px] text-slate-500">최근 매매 실거래</p>
+          <p class="text-sm font-bold text-blue-700 mt-0.5">${MarketData.formatPrice(liveMarket.get(cx.id)?.sales[0]?.[2])}</p>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 p-3">
           <p class="text-[11px] text-slate-500">${cx.catalogOnly ? "복도 유형" : "로열동 / 선호층"}</p>
@@ -3059,6 +3086,11 @@
     }
 
     // ==================== 7. RENDERING PAGE 2 (DYNAMIC PER COMPLEX) ====================
+
+    const priceEscape = value => String(value ?? "").replace(/[&<>"']/g, ch =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+    const areaLabel = area => `전용 ${area}㎡`;
+
     function transactionKey({ date, type, dong, floor, price }) {
       return JSON.stringify([date, type, dong, floor, price]);
     }
@@ -3067,67 +3099,85 @@
       const live = liveMarket.get(cx.id);
       const original = new Set((DEFAULT_COMPLEXES[cx.id]?.transactions || []).map(transactionKey));
       const existing = Array.isArray(cx.transactions) ? cx.transactions : [];
-      const official = new Set((live?.transactions || []).map(transactionKey));
-      const entered = existing.filter(t => t.source === "manual" || (!original.has(transactionKey(t)) && !official.has(transactionKey(t))));
-      const rows = live ? [...live.transactions, ...entered] : generatedComplexIds.has(cx.id) ? entered : existing;
+      const entered = existing.filter(t => t.source === "manual" || !original.has(transactionKey(t)));
+      const official = (live?.sales || []).map(([date, area, amount, floor, broker, building, legacyType]) => ({
+        date, area, floor, price: amount / 10000, amount,
+        type: area ? areaLabel(area) : legacyType || "면적 미확인",
+        dong: building ? String(building).replace(/동$/, "") + "동" : "미공개",
+        source: broker === 0 ? "직거래" : broker === 1 ? "중개거래" : "",
+      }));
+      const rows = live ? [...official, ...entered] : liveMarketPayload || generatedComplexIds.has(cx.id) ? entered : existing;
       return rows.filter(t => typeof t?.date === "string" && Number.isFinite(t.price));
+    }
+
+    function representativeMarket(cx) {
+      const live = liveMarket.get(cx.id);
+      if (!live || !liveMarketPayload) return null;
+      return MarketData.statistics(live, liveMarketPayload)[0] || null;
     }
 
     function renderPriceKPIs() {
       const cx = getActiveComplex();
       const live = liveMarket.get(cx.id);
-      const generated = generatedComplexIds.has(cx.id);
-      const recentPrice = live?.recentTxLabel || (generated ? "자료 대기" : cx.recentTxLabel);
-      const recentNote = live?.recentTxSub || (generated ? "국토교통부 신고 데이터 미수신" : cx.recentTxSub);
-      document.getElementById("price-kpi-grid").innerHTML = `
+      const stats = live ? MarketData.statistics(live, liveMarketPayload) : [];
+      const rep = stats[0];
+      const latest = live?.sales[0];
+      const avg = rep?.sale;
+      const lastJeonse = rep?.rent;
+      const snapshot = liveMarketPayload?.snapshot;
+      const kbPrice = live?.referenceMarket;
+      const source = snapshot ? `확인 자료 · ${liveMarketPayload.updatedAt}` : "국토부 신고 · 최근 3개월 중앙값";
+      const tiles = [
+        ["최근 매매 실거래", latest ? MarketData.formatPrice(latest[2]) : "자료 대기",
+          latest ? `${latest[0]} · ${latest[3]}층${latest[1] ? ` · ${areaLabel(latest[1])}` : ""}` : "연결된 신고 내역 없음"],
+        ["매매 참고 시세", MarketData.formatPrice(avg), rep?.n
+          ? `${areaLabel(rep.area)} · 최근 3개월 ${rep.n}건 중앙값` : "최근 3개월 면적별 시세 자료 부족"],
+        ["전세 참고 시세", MarketData.formatPrice(lastJeonse), rep?.rentCount
+          ? `${areaLabel(rep.area)} · 전세 ${rep.rentCount}건 중앙값` : "최근 3개월 전세 표본 없음"],
+        kbPrice
+          ? ["KB 매매 일반가", MarketData.formatPrice(kbPrice.sale), `${areaLabel(kbPrice.area)} · ${kbPrice.date}`]
+          : ["전용 평당가", rep?.n ? `${Math.round(avg * 3.3058 / rep.area).toLocaleString("ko-KR")}만` : "—",
+            rep?.n ? `매매 중앙값 ÷ 전용 ${(rep.area / 3.3058).toFixed(1)}평` : "거래가 확인되면 계산"],
+      ];
+      document.getElementById("price-kpi-grid").innerHTML = tiles.map(([label, price, note], i) => `
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p class="text-xs text-slate-500">최근 매매 거래가</p>
-          <p class="text-xl font-bold text-slate-900 mt-1">${recentPrice}</p>
-          <p class="text-[11px] text-slate-500 mt-1">${recentNote}</p>
+          <p class="text-sm text-slate-500">${label}</p>
+          <p class="text-xl font-bold text-${i === 1 ? "blue-700" : "slate-900"} mt-1">${price}</p>
+          <p class="text-xs text-slate-600 mt-1">${note}</p>
+          ${i === 3 && kbPrice ? '<a class="inline-block mt-1 text-xs text-blue-700 underline" href="https://kbland.kr/se/c/723256" target="_blank" rel="noopener">KB부동산</a>' : ""}
         </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p class="text-xs text-slate-500">대표 평형 참고 시세 / 전세</p>
-          <p class="text-xl font-bold text-blue-700 mt-1">${cx.marketSale}</p>
-          <p class="text-[11px] text-emerald-600 font-medium mt-1">${cx.marketJeonse}</p>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p class="text-xs text-slate-500">최근 1년 시세 변화</p>
-          <p class="text-xl font-bold text-emerald-600 mt-1">${cx.growth1y}</p>
-          <p class="text-[11px] text-slate-500 mt-1">${cx.growthSub}</p>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p class="text-xs text-slate-500">등록된 평당가 정보</p>
-          <p class="text-xl font-bold text-slate-900 mt-1">${cx.gaeumRank}</p>
-          <p class="text-[11px] text-slate-500 mt-1">${cx.pyungPrice ? `평당 ${Number(cx.pyungPrice).toLocaleString()}만원` : "—"}</p>
-        </div>
-      `;
+      `).join("");
 
-      document.getElementById("pyung-strip-title").textContent = `${cx.name} 평형별 참고 시세`;
-      document.getElementById("pyung-price-strip").innerHTML = (cx.pyungSummary || cx.pyungList || []).map(item => {
-        const cls = item.tone === "blue"
-          ? "rounded-xl bg-blue-50/70 border border-blue-200 p-3"
-          : "rounded-xl bg-slate-50 border border-slate-200 p-3";
-        const tcls = item.tone === "blue" ? "text-blue-700" : (item.tone === "emerald" ? "text-emerald-700" : "text-violet-700");
-        return `
-          <div class="${cls}">
-            <span class="text-xs font-bold ${tcls}">${item.label}</span>
-            <p class="text-sm font-bold text-slate-900 mt-1">${item.sale}</p>
-            <p class="text-xs text-slate-500">${item.jeonse}</p>
-          </div>
-        `;
-      }).join("") || '<p class="text-xs text-slate-500">등록된 평형별 시세가 없습니다.</p>';
+      document.getElementById("pyung-strip-title").textContent = `${cx.name} 전용면적별 참고 시세`;
+      document.getElementById("pyung-price-source").textContent = live ? source : "";
+      document.getElementById("pyung-price-strip").innerHTML = stats.sort((a, b) => a.area - b.area).map(item => `
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+          <span class="text-xs font-bold text-blue-700">${areaLabel(item.area)}</span>
+          <p class="text-sm font-semibold text-slate-900 mt-1">매매 ${MarketData.formatPrice(item.sale)}</p>
+          <p class="text-xs text-slate-600">전세 ${MarketData.formatPrice(item.rent)}</p>
+        </div>
+      `).join("") || '<p class="col-span-full text-sm text-slate-500">전용면적별 신고 시세 자료가 없습니다.</p>';
     }
 
     function renderYearlyChart() {
       const cx = getActiveComplex();
       const live = liveMarket.get(cx.id);
-      const history = (live?.yearlyPrices || cx.yearlyPrices || cx.yearly || []).filter(d => Number.isFinite(d?.price));
-      const presetExample = generatedComplexIds.has(cx.id);
-      const title = live ? "월별 매매 실거래 평균" : presetExample ? "참고 시세 추이" : "연도별 등록 시세 추이";
-      document.getElementById("yearly-chart-title").textContent = `${cx.shortName} ${title}${live ? "" : ` (${cx.repPyung}평 기준)`}`;
-      document.getElementById("yearly-chart-sub").textContent = live
-        ? "국토교통부 신고자료 · 확인된 매매 거래의 월별 평균 (억원)"
-        : presetExample ? "앱의 시세 예시와 입력 호가 (억원)" : "앱에 등록된 시세와 입력 호가 (억원)";
+      const rep = representativeMarket(cx);
+      const monthBuckets = new Map();
+      for (const [date, , amount, , broker] of rep?.rows || []) {
+        if (broker === 0) continue;
+        const month = date.slice(0, 7);
+        if (!monthBuckets.has(month)) monthBuckets.set(month, []);
+        monthBuckets.get(month).push(amount);
+      }
+      const history = live ? [...monthBuckets.entries()].sort().map(([month, values]) => ({
+        label: month, year: Number(month.slice(0, 4)), price: values.reduce((a, b) => a + b, 0) / values.length / 10000,
+      })) : !liveMarketPayload && !generatedComplexIds.has(cx.id)
+        ? (cx.yearlyPrices || cx.yearly || []).filter(d => Number.isFinite(d?.price)) : [];
+      document.getElementById("yearly-chart-title").textContent = `${cx.shortName} ${live ? "월별 매매 흐름" : "등록 시세 추이"}`;
+      document.getElementById("yearly-chart-sub").textContent = rep
+        ? `${areaLabel(rep.area)} · 계약월별 매매 평균 (억원)`
+        : liveMarketPayload ? "전용면적별 거래 표본 대기" : "앱에 등록된 시세와 입력 호가 (억원)";
       const year = new Date().getFullYear();
       const span = state.priceRange === "5y" ? 5 : state.priceRange === "3y" ? 3 : 0;
       const filtered = span ? history.filter(d => Number(d.year) >= year - span + 1) : history;
@@ -3256,44 +3306,141 @@
       });
     }
 
+
     function renderTransactionsTable() {
       const cx = getActiveComplex();
       document.getElementById("tx-table-title").textContent = `${cx.name} 실거래 내역`;
-      document.getElementById("price-tx-source").textContent = liveMarket.has(cx.id)
-        ? `국토교통부 매매 신고자료 · 수집 ${liveMarketDate} · 직접 입력 포함`
-        : `공공 실거래 자료 미수신 · ${generatedComplexIds.has(cx.id) ? "직접 입력만 표시" : "앱 기본 등록값과 직접 입력을 표시"}`;
+      const live = liveMarket.get(cx.id);
+      const source = document.getElementById("price-tx-source");
+      source.textContent = live
+        ? `국토교통부 매매 신고자료 · ${liveMarketPayload.snapshot ? "복구 자료" : "수집"} ${liveMarketPayload.updatedAt}`
+        : "아직 연결된 국토교통부 매매 신고자료가 없습니다.";
       let list = priceTransactions(cx);
+      const areas = [...new Set(list.map(t => t.area).filter(Number.isFinite))].sort((a, b) => a - b);
+      const filter = document.getElementById("tx-pyung-filter");
+      filter.replaceChildren(new Option("전체 면적", "ALL"), ...areas.map(area => new Option(areaLabel(area), String(area))));
+      if (list.some(t => !t.area)) filter.add(new Option("앱 등록·면적 미확인", "LEGACY"));
+      if (![...filter.options].some(option => option.value === state.txPyungFilter)) state.txPyungFilter = "ALL";
+      filter.value = state.txPyungFilter;
       if (state.txPyungFilter !== "ALL") {
-        list = list.filter(t => t.pyungGroup === state.txPyungFilter);
+        list = list.filter(t => state.txPyungFilter === "LEGACY" ? !t.area : t.area === Number(state.txPyungFilter));
       }
       if (state.txSort === "date_desc") list.sort((a, b) => b.date.localeCompare(a.date));
       if (state.txSort === "price_desc") list.sort((a, b) => b.price - a.price);
       if (state.txSort === "price_asc") list.sort((a, b) => a.price - b.price);
 
       const tbody = document.getElementById("tx-table-body");
-      if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">조건에 맞는 실거래 내역이 없습니다.</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = list.map(t => {
-        const pyungPrice = Math.round((t.price * 10000) / Math.max(1, t.pyungNum));
+      const more = document.getElementById("tx-show-more");
+      more.hidden = list.length <= transactionLimit;
+      more.textContent = `거래 더 보기 (${Math.min(transactionLimit, list.length)}/${list.length}건)`;
+      tbody.innerHTML = list.slice(0, transactionLimit).map(t => {
+        const amount = t.amount ?? Math.round(t.price * 10000);
         return `
-          <tr class="hover:bg-slate-50/80 transition">
-            <td class="py-2.5 px-3 font-medium text-slate-700">${t.date}</td>
-            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-blue-50 text-blue-700">${t.type}</span></td>
-            <td class="py-2.5 px-3 text-slate-600">${t.dong}${t.source === "manual" ? " (직접 입력)" : ""}</td>
-            <td class="py-2.5 px-3 text-slate-600">${t.floor}층</td>
-            <td class="py-2.5 px-3 text-right font-bold text-slate-900">${t.price.toFixed(2)}억</td>
-            <td class="py-2.5 px-3 text-right text-slate-500">${pyungPrice.toLocaleString()}만</td>
+          <tr class="hover:bg-slate-50/80">
+            <td class="py-2.5 px-3 font-medium text-slate-700">${priceEscape(t.date)}</td>
+            <td class="py-2.5 px-3">${priceEscape(t.type)}
+              ${t.source ? `<span class="block text-xs text-slate-500">${t.source === "manual" ? "직접 입력" : priceEscape(t.source)}</span>` : ""}
+            </td>
+            <td class="py-2.5 px-3 text-slate-600">${priceEscape(t.dong)}</td>
+            <td class="py-2.5 px-3 text-slate-600">${priceEscape(t.floor)}층</td>
+            <td class="py-2.5 px-3 text-right font-bold text-slate-900">${MarketData.formatPrice(amount)}</td>
+            <td class="py-2.5 px-3 text-right text-slate-500">${t.area ? Math.round(amount * 3.3058 / t.area).toLocaleString("ko-KR") + "만" : "—"}</td>
           </tr>
         `;
+      }).join("") || '<tr><td colspan="6" class="py-6 text-center text-slate-500">조건에 맞는 실거래 내역이 없습니다.</td></tr>';
+    }
+
+    function neighborhoodSparkline(trend, bottom, top) {
+      const width = 600;
+      const first = Date.parse(trend.peak[0]);
+      const duration = Date.parse(trend.current[0]) - first;
+      const y = percent => 8 + (top - percent) / (top - bottom) * 42;
+      const points = trend.points.map(row => {
+        const x = 9 + (Date.parse(row[0]) - first) / duration * (width - 18);
+        const relative = (row[2] - trend.peak[2]) / trend.peak[2] * 100;
+        return [x.toFixed(1), y(relative).toFixed(1)];
+      });
+      const end = points.at(-1);
+      const color = trend.delta < 0 ? "#235eab" : "#087e72";
+      return `
+        <svg class="w-full h-16" viewBox="0 0 ${width} 58" preserveAspectRatio="none" role="img" aria-label="계약일별 가격 흐름">
+          <path d="M9 ${y(0)}H591" stroke="#cbd5e1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+          <polyline points="${points.map(point => point.join(",")).join(" ")}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+          <circle cx="${points[0][0]}" cy="${points[0][1]}" r="3.4" fill="#c76e38"/>
+          <circle cx="${end[0]}" cy="${end[1]}" r="3.4" fill="${color}"/>
+        </svg>`;
+    }
+
+    function renderNeighborhoodPrices() {
+      const cx = getActiveComplex();
+      const active = liveMarket.get(cx.id);
+      const knownDong = active?.dong || MarketData.addressDong(cx.address);
+      const note = document.getElementById("neighborhood-market-note");
+      const buttons = document.getElementById("neighborhood-market-area");
+      if (!buttons.childElementCount) {
+        buttons.innerHTML = MarketData.areaFilters.map(([value, label]) =>
+          `<button type="button" data-area-band="${value}" class="px-3 py-1.5 text-sm rounded-full border border-slate-300">${label}</button>`
+        ).join("");
+      }
+      for (const button of buttons.children) {
+        const selected = button.dataset.areaBand === neighborhoodBand;
+        button.setAttribute("aria-pressed", selected);
+        for (const cls of ["bg-slate-800", "text-white", "border-slate-800"]) button.classList.toggle(cls, selected);
+      }
+      const source = document.getElementById("neighborhood-market-source");
+      source.textContent = liveMarketPayload
+        ? `기준일 ${liveMarketPayload.updatedAt} · ${liveMarketPayload.snapshot
+          ? "복구 자료에서 면적과 중개 여부가 확인된 거래 기준"
+          : `과거 ${liveMarketPayload.historyStart}부터 · 최근 ${liveMarketPayload.recentStart}부터`}`
+        : "거래 데이터를 불러오면 비교 범위가 표시됩니다.";
+      note.textContent = knownDong ? `${knownDong} · 직전 2년 최고가와 최근 3개월 마지막 거래 비교` : "선택한 단지의 법정동을 확인할 수 없습니다.";
+      const list = document.getElementById("neighborhood-market-list");
+      if (!liveMarketPayload || !knownDong) {
+        list.innerHTML = '<p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">비교에 필요한 신고 데이터가 아직 없습니다.</p>';
+        return;
+      }
+      const key = neighborhoodSort === "percent" ? "percent" : "delta";
+      const compare = (a, b) => a[key] - b[key];
+      const candidates = Object.values(state.complexes).filter(other => other.id === cx.id || (
+        isSelectableComplex(other) && liveMarket.get(other.id)?.dong === knownDong
+          && (active ? liveMarket.get(other.id)?.district === active.district : other.district === cx.district)
+      ));
+      const entries = candidates.map(other => {
+        const item = liveMarket.get(other.id);
+        const trends = item ? MarketData.trends(item, liveMarketPayload, neighborhoodBand) : [];
+        return { other, item, trend: trends.sort(compare)[0], selected: other.id === cx.id };
+      }).sort((a, b) => Number(b.selected) - Number(a.selected) ||
+        (a.trend && b.trend ? compare(a.trend, b.trend) : Number(Boolean(b.trend)) - Number(Boolean(a.trend))));
+      const percentages = entries.flatMap(({ trend }) => trend ? trend.points.map(row => (row[2] / trend.peak[2] - 1) * 100) : []);
+      const bottom = Math.min(-2, ...percentages);
+      const top = Math.max(2, ...percentages);
+      list.innerHTML = entries.map(({ other, item, trend, selected }) => {
+        const sign = trend?.delta < 0 ? "−" : trend?.delta > 0 ? "+" : "";
+        return `
+          <article class="rounded-xl border p-3 sm:p-4 ${selected ? "bg-blue-50/60 border-blue-200" : "border-slate-200"}">
+            <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+              <div>
+                <h4 class="font-bold text-slate-900">${priceEscape(other.name)}${selected ? ' <span class="text-xs font-medium text-blue-700">선택 단지</span>' : ""}</h4>
+                <p class="text-sm text-slate-600">${trend ? areaLabel(trend.area) : item ? "이 면적에서 비교 가능한 거래 부족" : "연결된 거래 자료 없음"}</p>
+              </div>
+              ${trend ? `<div class="text-right ${trend.delta < 0 ? "text-blue-800" : "text-emerald-800"}">
+                  <p class="font-bold">${sign}${Math.abs(trend.delta).toLocaleString("ko-KR")}만</p>
+                  <p class="text-sm">${sign}${Math.abs(trend.percent).toFixed(1)}%</p>
+                </div>` : ""}
+            </div>
+            ${trend ? `${neighborhoodSparkline(trend, bottom, top)}
+              <div class="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-slate-600">
+                <span>최고 ${MarketData.formatPrice(trend.peak[2])} · ${trend.peak[0]}</span>
+                <span>최근 ${MarketData.formatPrice(trend.current[2])} · ${trend.current[0]}</span>
+              </div>` : ""}
+          </article>`;
       }).join("");
     }
 
     function renderPage2() {
       renderPriceKPIs();
       renderTransactionsTable();
+      renderNeighborhoodPrices();
       renderYearlyChart();
       const showGaeum = GAEUM_PYUNG_RANK.some(d => d.id === getActiveComplex().id);
       document.getElementById("gaeum-rival-panel").classList.toggle("hidden", !showGaeum);
@@ -3685,6 +3832,9 @@
         state.askingPrice = bm ? bm.sale : cx.catalogOnly ? 0 : 7.5;
         state.memo = "";
         state.txPyungFilter = "ALL";
+        transactionLimit = 25;
+        const comparison = representativeMarket(cx);
+        if (comparison) neighborhoodBand = MarketData.areaBand(comparison.area);
         document.getElementById("tx-pyung-filter").value = "ALL";
         syncFormInputs();
         if (state.activePage === "unit") renderPage1();
@@ -3907,8 +4057,30 @@
       });
 
       document.querySelectorAll(".rival-cb").forEach(cb => cb.addEventListener("change", () => renderRivalChart()));
-      document.getElementById("tx-pyung-filter").addEventListener("change", e => { state.txPyungFilter = e.target.value; renderTransactionsTable(); });
-      document.getElementById("tx-sort").addEventListener("change", e => { state.txSort = e.target.value; renderTransactionsTable(); });
+      document.getElementById("tx-pyung-filter").addEventListener("change", e => {
+        state.txPyungFilter = e.target.value;
+        transactionLimit = 25;
+        renderTransactionsTable();
+      });
+      document.getElementById("tx-sort").addEventListener("change", e => {
+        state.txSort = e.target.value;
+        transactionLimit = 25;
+        renderTransactionsTable();
+      });
+      document.getElementById("tx-show-more").addEventListener("click", () => {
+        transactionLimit += 25;
+        renderTransactionsTable();
+      });
+      document.getElementById("neighborhood-market-area").addEventListener("click", e => {
+        const band = e.target.closest("[data-area-band]")?.dataset.areaBand;
+        if (!band) return;
+        neighborhoodBand = band;
+        renderNeighborhoodPrices();
+      });
+      document.getElementById("neighborhood-market-sort").addEventListener("change", e => {
+        neighborhoodSort = e.target.value;
+        renderNeighborhoodPrices();
+      });
 
       document.getElementById("add-tx-form").addEventListener("submit", e => {
         e.preventDefault();
@@ -4019,37 +4191,34 @@
 
 
     // ==================== 10. CLOUDFLARE AUTO-SYNC LOADER (성산구·의창구) ====================
-    function liveMarketComplexId(key, live) {
-      if (!/^481(?:21|23)_/.test(key) && Object.hasOwn(state.complexes, key)) return key;
-      const name = locationName(String(live.name || "").split("(")[0]);
-      if (!name) return null;
-      const district = (live.district || live.address || "").match(/(성산구|의창구)/)?.[1];
-      const matches = Object.values(DEFAULT_COMPLEXES).filter(cx => {
-        if (district && !String(cx.district || cx.address).includes(district)) return false;
-        return [cx.name, locationCatalog(cx)?.name].some(value => locationName(value) === name);
-      });
-      return matches.length === 1 ? matches[0].id : null;
-    }
-
     async function loadLiveCloudflareData() {
-      try {
-        const res = await fetch("./data/changwon_live.json", { cache: "no-store" });
-        if (!res.ok) return;
+      const read = async path => {
+        const res = await fetch(path, { cache: "no-cache" });
+        if (!res.ok) return null;
         const payload = await res.json();
-        if (!payload || !payload.complexes) return;
-        liveMarketDate = typeof payload.updatedAt === "string" ? payload.updatedAt : "";
-        Object.entries(payload.complexes).forEach(([key, liveItem]) => {
-          if (!Array.isArray(liveItem?.transactions) || !liveItem.transactions.length) return;
-          const id = liveMarketComplexId(key, liveItem);
-          if (id) liveMarket.set(id, liveItem);
-        });
-        renderComplexSelector();
-        if (state.activePage === "unit") renderPage1();
-        else if (state.activePage === "price") renderPage2();
-        else if (state.activePage === "school") renderSchoolPage();
-      } catch (e) {
-        // Offline or standalone preview: use preloaded complexes cleanly
+        return payload?.schema === 2 && Array.isArray(payload.complexes) && payload.complexes.length ? payload : null;
+      };
+      const [official, snapshot] = await Promise.all([
+        read("./data/changwon_live.json").catch(() => null),
+        read("./data/changwon_market_snapshot.json").catch(() => null),
+      ]);
+      const payload = official || snapshot;
+      if (!payload) return;
+      const catalog = Object.values(DEFAULT_COMPLEXES).map(cx => ({ ...cx, mapName: locationCatalog(cx)?.name }));
+      liveMarketPayload = payload;
+      liveMarket = MarketData.match(catalog, payload.complexes);
+      if (official && snapshot) {
+        const references = MarketData.match(catalog, snapshot.complexes);
+        for (const [id, item] of liveMarket) {
+          const reference = references.get(id);
+          if (reference?.referenceMarket) item.referenceMarket = reference.referenceMarket;
+          if (!official.jeonseUpdatedAt && reference?.jeonse) item.jeonse = reference.jeonse;
+        }
       }
+      const initial = representativeMarket(getActiveComplex());
+      if (initial) neighborhoodBand = MarketData.areaBand(initial.area);
+      if (state.activePage === "unit") renderPage1();
+      else if (state.activePage === "price") renderPage2();
     }
 
     // ==================== 11. INIT ====================
