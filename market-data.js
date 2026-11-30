@@ -16,12 +16,20 @@ const MarketData = (() => {
     apt_845b22: ["대방동", "덕산타운2"],
     apt_ae576e: ["대원동", "대원2차대동", "80"],
     apt_054f24: ["대원동", "대동1차황토방", "80-1"],
-    apt_23d5fa: ["신촌동", "동성2차", "21-5"],
+    apt_23d5fa: ["신촌동", "동성빌라2차", "21-5"],
     apt_cd1651: ["신촌동", "디에스아이존빌", "33-1"],
-    apt_936ff7: ["반림동", "대동"],
+    apt_936ff7: ["반지동", "대동그린파크", "23"],
+    apt_371f4f: ["사파동", "대동", "142"],
+    apt_8326f9: ["사파동", "대동", "142"],
     apt_f9eebe: ["사파동", "동서", "143"],
     apt_33d0a3: ["사파동", "무궁화"],
+    apt_973b4f: ["사파동", "삼익", "147"],
+    apt_d58c97: ["사파동", "삼익", "147"],
     apt_80d0f5: ["상남동", "꿈에그린"],
+    apt_bcb3fe: ["안민동", "삼정그린코아", "686"],
+    apt_9f9e1b: ["상남동", "성원", "45-1"],
+    apt_fad0c4: ["상남동", "성원", "45-1"],
+    apt_97c374: ["반림동", "현대1차", "3-1"],
     apt_11e383: ["신촌동", "성원", "23-2"],
     apt_9f1d29: ["성주동", "한림푸르지오"],
     apt_e90fdf: ["용호동", "롯데1단지"],
@@ -32,9 +40,11 @@ const MarketData = (() => {
     apt_4b9fe7: ["안민동", "대동청솔", "197"],
     apt_6ebe3d: ["외동", "한일유엔아이오르젠", "853-36"],
     apt_c2e3ff: ["봉림동", "엘에이치피닉스포레"],
+    apt_d7ba2b: ["동읍 용정리", "동부산3", "22-2"],
+    apt_30ea01: ["동정동", "무학", "305-3"],
     apt_53b5b6: ["동읍 송정리", "동부산훼미리2차"],
     apt_f9831a: ["북면 동전리", "창원동전월드메르디앙"],
-    apt_ebf02c: ["팔용동", "벽산블루밍B", "123-2"],
+    apt_ebf02c: ["팔용동", "벽산블루밍B", "122"],
     apt_568629: ["북면 신촌리", "대호"],
     apt_777ea6: ["동읍 용잠리", "삼진"],
     apt_991f43: ["동읍 신방리", "대한"],
@@ -43,6 +53,16 @@ const MarketData = (() => {
     apt_531301: ["동읍 용잠리", "원창호수"],
     apt_ac8c0d: ["명서동", "명곡두산위브"],
     apt_50bab7: ["팔용동", "벽산블루밍A"],
+  };
+
+  // K-apt 관리 단지가 분리되어 있지만 거래 신고는 공통 단지명과 지번으로 집계된다.
+  const combinedNames = {
+    apt_371f4f: "사파동 대동 (1·2차 통합)",
+    apt_8326f9: "사파동 대동 (1·2차 통합)",
+    apt_973b4f: "사파동 삼익 (1·2차 통합)",
+    apt_d58c97: "사파동 삼익 (1·2차 통합)",
+    apt_9f9e1b: "상남동 성원 (통합 신고 단지)",
+    apt_fad0c4: "상남동 성원 (통합 신고 단지)",
   };
 
   const areaFilters = [
@@ -69,6 +89,10 @@ const MarketData = (() => {
     return normalizeDong(String(address ?? "").match(/(?:사화동|[가-힣]+[읍면]\s+[가-힣]+리|[가-힣]+동)(?=\s|[,)]|$)/)?.[0]);
   }
 
+  function legalDong(cx) {
+    return aliases[cx.id]?.[0] || (cx.id === "lotte_forest2" ? "사화동" : addressDong(cx.address));
+  }
+
   function match(catalog, complexes) {
     const result = new Map();
     const claimed = new Map();
@@ -76,7 +100,7 @@ const MarketData = (() => {
       const district = districtCode[cx.district || cx.address?.match(/(성산구|의창구)/)?.[1]];
       if (!district) continue;
       const alias = aliases[cx.id];
-      const dong = alias?.[0] || addressDong(cx.address);
+      const dong = legalDong(cx);
       const names = new Set([cx.name, cx.mapName, alias?.[1]].map(normalize).filter(Boolean));
       const candidates = complexes.filter(item => item.district === district && names.has(normalize(item.name))
         && (!dong || item.dong === dong || (dong.endsWith("읍") || dong.endsWith("면")) && item.dong.startsWith(dong + " "))
@@ -88,6 +112,11 @@ const MarketData = (() => {
       if (matches.length !== 1) continue;
       const item = matches[0];
       const key = identity(item);
+      const combinedName = combinedNames[cx.id];
+      if (combinedName) {
+        result.set(cx.id, { ...item, combinedName });
+        continue;
+      }
       if (claimed.has(key)) {
         result.delete(claimed.get(key));
       } else {
@@ -151,5 +180,5 @@ const MarketData = (() => {
     });
   }
 
-  return { identity, match, addressDong, areaBand, areaFilters, formatPrice, statistics, trends };
+  return { identity, match, legalDong, areaBand, areaFilters, formatPrice, statistics, trends };
 })();

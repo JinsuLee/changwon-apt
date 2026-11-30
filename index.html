@@ -16,7 +16,7 @@
   <script src="./data/changwon_window_bearings.js?v=20261129-bearing"></script>
   <script src="./location-map.js?v=20261129-bearing"></script>
   <script src="./school-map.js?v=20261129-stairs"></script>
-  <script src="./market-data.js?v=20261130"></script>
+  <script src="./market-data.js?v=20261130-2"></script>
   <style>
     #loc-3d-wrap { isolation: isolate; }
     #loc-dong-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
@@ -715,13 +715,13 @@
             <h3 id="neighborhood-market-title" class="text-base sm:text-lg font-bold text-slate-900">같은 법정동 매매가 비교</h3>
             <p id="neighborhood-market-note" class="mt-1 text-sm text-slate-600"></p>
           </div>
-          <label class="flex items-center gap-2 text-sm text-slate-700">
-            정렬
+          <div class="flex items-center gap-2 text-sm text-slate-700">
+            <label for="neighborhood-market-sort">정렬</label>
             <select id="neighborhood-market-sort" class="rounded-lg border border-slate-300 bg-white px-2 py-1.5">
               <option value="amount">하락액순</option>
               <option value="percent">하락률순</option>
             </select>
-          </label>
+          </div>
         </div>
         <div id="neighborhood-market-area" class="flex flex-wrap gap-2 my-4" aria-label="전용면적 필터"></div>
         <div id="neighborhood-market-list" class="grid gap-3" aria-live="polite"></div>
@@ -3126,7 +3126,10 @@
       const lastJeonse = rep?.rent;
       const snapshot = liveMarketPayload?.snapshot;
       const kbPrice = live?.referenceMarket;
-      const source = snapshot ? `확인 자료 · ${liveMarketPayload.updatedAt}` : "국토부 신고 · 최근 3개월 중앙값";
+      const source = [
+        snapshot ? `확인 자료 · ${liveMarketPayload.updatedAt}` : "국토부 신고 · 최근 3개월 중앙값",
+        live?.combinedName,
+      ].filter(Boolean).join(" · ");
       const tiles = [
         ["최근 매매 실거래", latest ? MarketData.formatPrice(latest[2]) : "자료 대기",
           latest ? `${latest[0]} · ${latest[3]}층${latest[1] ? ` · ${areaLabel(latest[1])}` : ""}` : "연결된 신고 내역 없음"],
@@ -3313,7 +3316,8 @@
       const live = liveMarket.get(cx.id);
       const source = document.getElementById("price-tx-source");
       source.textContent = live
-        ? `국토교통부 매매 신고자료 · ${liveMarketPayload.snapshot ? "복구 자료" : "수집"} ${liveMarketPayload.updatedAt}`
+        ? [`국토교통부 매매 신고자료 · ${liveMarketPayload.snapshot ? "복구 자료" : "수집"} ${liveMarketPayload.updatedAt}`,
+          live.combinedName].filter(Boolean).join(" · ")
         : "아직 연결된 국토교통부 매매 신고자료가 없습니다.";
       let list = priceTransactions(cx);
       const areas = [...new Set(list.map(t => t.area).filter(Number.isFinite))].sort((a, b) => a - b);
@@ -3374,7 +3378,7 @@
     function renderNeighborhoodPrices() {
       const cx = getActiveComplex();
       const active = liveMarket.get(cx.id);
-      const knownDong = active?.dong || MarketData.addressDong(cx.address);
+      const knownDong = active?.dong || MarketData.legalDong(cx);
       const note = document.getElementById("neighborhood-market-note");
       const buttons = document.getElementById("neighborhood-market-area");
       if (!buttons.childElementCount) {
@@ -3390,7 +3394,7 @@
       const source = document.getElementById("neighborhood-market-source");
       source.textContent = liveMarketPayload
         ? `기준일 ${liveMarketPayload.updatedAt} · ${liveMarketPayload.snapshot
-          ? "복구 자료에서 면적과 중개 여부가 확인된 거래 기준"
+          ? "보관 자료의 일부 거래를 사용합니다. 계약일·면적·중개 여부가 확인된 거래만 포함합니다."
           : `과거 ${liveMarketPayload.historyStart}부터 · 최근 ${liveMarketPayload.recentStart}부터`}`
         : "거래 데이터를 불러오면 비교 범위가 표시됩니다.";
       note.textContent = knownDong ? `${knownDong} · 직전 2년 최고가와 최근 3개월 마지막 거래 비교` : "선택한 단지의 법정동을 확인할 수 없습니다.";
@@ -3405,10 +3409,16 @@
         isSelectableComplex(other) && liveMarket.get(other.id)?.dong === knownDong
           && (active ? liveMarket.get(other.id)?.district === active.district : other.district === cx.district)
       ));
-      const entries = candidates.map(other => {
+      const counted = new Set();
+      const entries = candidates.toSorted((a, b) => Number(b.id === cx.id) - Number(a.id === cx.id)).flatMap(other => {
         const item = liveMarket.get(other.id);
+        if (item) {
+          const identity = MarketData.identity(item);
+          if (counted.has(identity)) return [];
+          counted.add(identity);
+        }
         const trends = item ? MarketData.trends(item, liveMarketPayload, neighborhoodBand) : [];
-        return { other, item, trend: trends.sort(compare)[0], selected: other.id === cx.id };
+        return [{ other, item, trend: trends.sort(compare)[0], selected: other.id === cx.id }];
       }).sort((a, b) => Number(b.selected) - Number(a.selected) ||
         (a.trend && b.trend ? compare(a.trend, b.trend) : Number(Boolean(b.trend)) - Number(Boolean(a.trend))));
       const percentages = entries.flatMap(({ trend }) => trend ? trend.points.map(row => (row[2] / trend.peak[2] - 1) * 100) : []);
@@ -3420,7 +3430,7 @@
           <article class="rounded-xl border p-3 sm:p-4 ${selected ? "bg-blue-50/60 border-blue-200" : "border-slate-200"}">
             <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
               <div>
-                <h4 class="font-bold text-slate-900">${priceEscape(other.name)}${selected ? ' <span class="text-xs font-medium text-blue-700">선택 단지</span>' : ""}</h4>
+                <h4 class="font-bold text-slate-900">${priceEscape(item?.combinedName || other.name)}${selected ? ' <span class="text-xs font-medium text-blue-700">선택 단지</span>' : ""}</h4>
                 <p class="text-sm text-slate-600">${trend ? areaLabel(trend.area) : item ? "이 면적에서 비교 가능한 거래 부족" : "연결된 거래 자료 없음"}</p>
               </div>
               ${trend ? `<div class="text-right ${trend.delta < 0 ? "text-blue-800" : "text-emerald-800"}">
