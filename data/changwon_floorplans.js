@@ -15,7 +15,15 @@ const CHANGWON_FLOORPLANS = {
     plans: [
       {"type":"59B","rooms":3,"baths":2,"plan":"https://file.kbland.kr/image/kbstar/land/img/alian/kms/complex/plane/basic/objctidnfr/KBM037310/37310_5_202008193625229.jpg","area":59.75,"supply":80.64,"pyung":24},
       {"type":"110B㎡","area":84.81,"rooms":3,"baths":2,"plan":"https://file.kbland.kr/image/kbstar/land/img/alian/kms/complex/plane/basic/objctidnfr/KBM037310/37310_1_202008193669941.jpg"},
-      {"type":"84A","area":84.88,"rooms":3,"baths":2,"plan":"https://file.kbland.kr/image/kbstar/land/img/alian/kms/complex/plane/basic/objctidnfr/KBM037310/37310_6_202008193698457.jpg","supply":110.87,"pyung":34,"source":"https://kbland.kr/se/c/29999","areaSource":"https://aptgin.com/home/popup/pp_danji/apt/am18900em2800"},
+      {
+        type: "84A", area: 84.88, supply: 110.87, pyung: 34, rooms: 3, baths: 2,
+        // 네이버 110.87A2 기본형의 주 전면에 침실·거실·침실이 배치되어 있다.
+        bay: "3Bay", layout: "판상형",
+        plan: "https://landthumb-phinf.pstatic.net/20260910_103/1789010916799v7Xt5_JPEG/110a_1.jpg",
+        fallbackPlan: "https://file.kbland.kr/image/kbstar/land/img/alian/kms/complex/plane/basic/objctidnfr/KBM037310/37310_6_202008193698457.jpg",
+        source: "https://fin.land.naver.com/complexes/202737/photos?albumTab=floor-plan",
+        areaSource: "https://aptgin.com/home/popup/pp_danji/apt/am18900em2800"
+      },
       {"type":"110C㎡","area":84.77,"rooms":3,"baths":2,"plan":"https://file.kbland.kr/image/kbstar/land/img/alian/kms/complex/plane/basic/objctidnfr/KBM037310/37310_2_202008193725517.jpg"},
       {"type":"129㎡","area":98.85,"rooms":4,"baths":2,"plan":"https://file.kbland.kr/image/kbstar/land/img/alian/kms/complex/plane/basic/objctidnfr/KBM037310/37310_3_202008193703259.jpg"}
     ]

@@ -13,7 +13,7 @@
   <script src="./location-footprints.js?v=20261129-2"></script>
   <script src="./data/changwon_apartments.js?v=20261129-stairs"></script>
   <script src="./data/changwon_unit_layouts.js?v=20261201-unit-plans"></script>
-  <script src="./data/changwon_floorplans.js?v=20261201"></script>
+  <script src="./data/changwon_floorplans.js?v=20261201-selected-unit"></script>
   <script src="./favorite-share.js?v=20261201"></script>
   <script src="./data/changwon_unit_inventory.js?v=20261201"></script>
   <script src="./data/changwon_window_bearings.js?v=20261201"></script>
@@ -279,18 +279,14 @@
               <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                 <h4 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
                   <i data-lucide="layout-grid" class="w-4 h-4 text-blue-600"></i>
-                  <span id="floorplan-card-title">33A (4Bay 판상형) 평면도</span>
+                  <span id="floorplan-card-title">선택 세대 평면도</span>
                 </h4>
-                <span id="floorplan-vent-tag" class="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">맞통풍 우수</span>
+                <span id="floorplan-vent-tag" class="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md"></span>
               </div>
 
               <p id="unit-layout-status" class="mb-2 text-xs text-slate-600" aria-live="polite"></p>
               <div id="unit-layout-sources" class="mb-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-blue-700"></div>
               <div id="public-floorplan-image" class="mb-3 text-xs text-slate-600" hidden></div>
-              <details id="complex-floorplans" class="mb-3 rounded-lg border border-slate-200 px-3 py-2">
-                <summary id="complex-floorplan-title" class="cursor-pointer text-xs font-bold text-slate-800">단지 평면도</summary>
-                <div id="complex-floorplan-list" class="mt-2 space-y-2 text-xs text-slate-600"></div>
-              </details>
               <button id="btn-show-layout-example" type="button" aria-pressed="false" class="mb-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700">예시 3D 보기</button>
               <div id="unit-spec-pills" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3"></div>
             </div>
@@ -1775,7 +1771,7 @@
         agency: "가음 정문 부동산",
         rating: 4,
         tags: ["채광 최상", "주차 여유"],
-        memo: "중층 4Bay 판상형, 시스템에어컨 4대 설치. 집주인 입주 협의 가능(7.55억 네고 여지 있다고 함).",
+        memo: "중층, 시스템에어컨 4대 설치. 집주인 입주 협의 가능(7.55억 네고 여지 있다고 함).",
         createdAt: "2026-11-26"
       },
       {
@@ -1941,8 +1937,8 @@
       const verified = Boolean(linePlan && (!registeredArea || Math.abs(registeredArea - linePlan.area) <= 0.03));
       const known = (verified ? linePlan : official?.areaTypes?.[registeredArea]) || {};
       const byArea = CHANGWON_FLOORPLANS[cx.id]?.plans.filter(plan => plan.area === registeredArea);
-      const catalog = byArea?.find(plan => known.type && plan.type === known.type)
-        || (byArea?.length === 1 ? byArea[0] : null);
+      const catalog = byArea?.find(plan => (known.type && plan.type === known.type) || (known.plan && plan.plan === known.plan))
+        || (!known.type && byArea?.length === 1 ? byArea[0] : null);
       const published = catalog
         ? { ...catalog, ...known, plan: isFloorplanImage(known.plan) ? known.plan : catalog.plan } : known;
       const key = `${dong}:${parsed.normalizedHo}`;
@@ -3038,16 +3034,21 @@
       return link;
     }
 
-    function showFloorplanImage(frame, url, label) {
+    function showFloorplanImage(frame, url, label, fallbackUrl) {
       const image = document.createElement("img");
       image.alt = label;
       image.className = "mx-auto max-h-[560px] w-full max-w-lg rounded border border-slate-100 object-contain";
       image.decoding = "async";
       image.referrerPolicy = "no-referrer";
       image.addEventListener("error", () => {
+        if (frame.firstElementChild !== image) return;
+        if (isFloorplanImage(fallbackUrl) && fallbackUrl !== url) {
+          showFloorplanImage(frame, fallbackUrl, label);
+          return;
+        }
         const note = document.createElement("span");
-        note.textContent = "이미지를 불러오지 못했습니다. 평면도 제공처에서 열 수 있습니다.";
-        image.replaceWith(note);
+        note.textContent = "평면도 이미지를 불러오지 못했습니다. ";
+        frame.replaceChildren(note, floorplanLink(url, "도면 원본 열기"));
       }, { once: true });
       image.src = url;
       frame.replaceChildren(image);
@@ -3070,41 +3071,6 @@
       return [...result.values()];
     }
 
-    function renderComplexFloorplans(cx) {
-      const panel = document.getElementById("complex-floorplans");
-      if (panel.dataset.id === cx.id) return;
-      panel.dataset.id = cx.id;
-      panel.open = false;
-      const list = document.getElementById("complex-floorplan-list");
-      const plans = complexFloorplans(cx.id);
-      const count = plans.length;
-      document.getElementById("complex-floorplan-title").textContent = "단지 평면도 · " + (count ? count + "개 타입" : "원본 미확인");
-      const note = document.createElement("p");
-      note.textContent = count ? "이 단지에 공개된 타입입니다. 선택한 세대의 평면도는 위에서 확인할 수 있습니다."
-        : "이 단지의 공개 평면도 원본을 아직 확인하지 못했습니다.";
-      list.replaceChildren(note);
-      for (const plan of plans) {
-        const type = [plan.type, plan.area ? "전용 " + Number(plan.area.toFixed(2)) + "㎡" : ""].filter(Boolean).join(" · ");
-        const row = document.createElement("details");
-        row.className = "rounded border border-slate-200 px-2.5 py-2";
-        const summary = document.createElement("summary");
-        summary.className = "cursor-pointer font-semibold text-slate-800";
-        summary.textContent = type || "타입 도면";
-        const image = document.createElement("div");
-        image.className = "my-2";
-        row.append(summary, image, floorplanLink(plan.plan, "평면도 원본 열기"));
-        if (plan.source) row.append(document.createTextNode(" · "), floorplanLink(plan.source, "제공처"));
-        if (isFloorplanImage(plan.plan)) row.addEventListener("toggle", () => {
-          if (row.open && !image.childNodes.length) showFloorplanImage(image, plan.plan, cx.name + " " + type + " 평면도");
-        });
-        list.append(row);
-      }
-      const source = CHANGWON_FLOORPLANS[cx.id]?.source || CHANGWON_UNIT_LAYOUTS[cx.id]?.planSource;
-      if (source) list.append(floorplanLink(source, "단지 자료 출처"));
-      if (!count) list.append(floorplanLink("https://search.naver.com/search.naver?query=" +
-        encodeURIComponent(cx.name + " " + (cx.district || "창원") + " 평면도"), "단지 평면도 검색"));
-    }
-
     function renderSelectedUnitDetail() {
       const cx = getActiveComplex();
       const b = cx.buildings[state.selectedDong];
@@ -3118,7 +3084,7 @@
         ? compassText(profile.azimuth) : "거실 방향 미확인";
       document.getElementById("selected-unit-title").textContent = [real.type, real.area ? `전용 ${real.area}㎡` : "전용면적 미확인"].filter(Boolean).join(" · ");
       document.getElementById("selected-unit-sub").textContent = `${parsed.floor}층${state.memo ? " · " + state.memo : ""}`;
-      document.getElementById("floorplan-card-title").textContent = "세대 평면 확인";
+      document.getElementById("floorplan-card-title").textContent = real.type ? `${real.type} 평면도` : "선택 세대 평면도";
       const badge = document.getElementById("floorplan-vent-tag");
       badge.textContent = profile.entered ? "직접 입력 포함" : real.plan ? "공개 평면도 확인" : profile.hasLayout ? "구조 확인"
         : profile.registeredArea ? "동·호수와 전용면적 확인" : "공개 자료 미확인";
@@ -3133,19 +3099,11 @@
         ["면적·타입 대조 자료", profile.published.areaSource], ...(profile.bearing?.links || [])];
       if (profile.registeredArea) sources.push(["국토부 동·호수·전용면적 자료", CHANGWON_UNIT_INVENTORY.source]);
       const layoutData = CHANGWON_UNIT_LAYOUTS[cx.id];
-      if (layoutData?.planSource) sources.push(["단지 평면도 목록", layoutData.planSource]);
       if (layoutData?.buildingSource) sources.push(["건축물대장 동 목록", layoutData.buildingSource]);
       if (!profile.bearing) sources.push(buildingBearingReference(cx, state.selectedDong));
-      if (cx.id === "yongji_thesharp") sources.push(["단지 평형별 평면도", "https://kbland.kr/se/c/31960"]);
       for (const [label, url] of sources) {
         if (!url) continue;
-        const link = document.createElement("a");
-        link.textContent = label;
-        link.href = url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.className = "font-semibold underline underline-offset-2";
-        links.append(link);
+        links.append(floorplanLink(url, label));
       }
       const image = document.getElementById("public-floorplan-image");
       const url = profile.published.plan || "";
@@ -3153,9 +3111,9 @@
       if (image.dataset.url !== url) {
         image.dataset.url = url;
         if (image.hidden) image.replaceChildren();
-        else showFloorplanImage(image, url, cx.name + " " + (real.type || real.area + "㎡") + " 평면도");
+        else showFloorplanImage(image, url, cx.name + " " + (real.type || real.area + "㎡") + " 평면도",
+          profile.published.fallbackPlan);
       }
-      renderComplexFloorplans(cx);
 
       const exampleButton = document.getElementById("btn-show-layout-example");
       exampleButton.hidden = profile.hasLayout || Boolean(profile.bearing);
