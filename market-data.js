@@ -64,6 +64,10 @@ const MarketData = (() => {
     apt_9f9e1b: "상남동 성원 (통합 신고 단지)",
     apt_fad0c4: "상남동 성원 (통합 신고 단지)",
   };
+  const companionPhases = {
+    apt_cd1651: ["신촌동", "동부산아이존빌2단지", "34-2", "신촌동 아이존빌 1·2단지"],
+    apt_e90fdf: ["용호동", "롯데2단지", "62", "용호동 롯데 1·2단지"],
+  };
 
   const areaFilters = [
     ["all", "전체 면적"], ["under60", "60㎡ 미만"], ["60to80", "60~79㎡"],
@@ -117,10 +121,16 @@ const MarketData = (() => {
         result.set(cx.id, { ...item, combinedName });
         continue;
       }
+      const companion = companionPhases[cx.id];
+      const other = companion && complexes.find(row => row.district === district && row.dong === companion[0]
+        && normalize(row.name) === normalize(companion[1]) && lotKey(row.lot) === companion[2]);
+      const market = other ? { ...item, combinedName: companion[3],
+        sales: [...(item.sales || []), ...(other.sales || [])].sort(newer),
+        jeonse: [...(item.jeonse || []), ...(other.jeonse || [])].sort(newer) } : item;
       if (claimed.has(key)) {
         result.delete(claimed.get(key));
       } else {
-        result.set(cx.id, item);
+        result.set(cx.id, market);
       }
       claimed.set(key, cx.id);
     }
@@ -152,8 +162,11 @@ const MarketData = (() => {
   }
 
   function statistics(item, payload, preferredArea = 84) {
+    const salesByArea = byArea(item.sales);
     const rents = byArea(item.jeonse);
-    return [...byArea(item.sales).entries()].map(([area, rows]) => {
+    const areas = new Set([...salesByArea.keys(), ...rents.keys()]);
+    return [...areas].map(area => {
+      const rows = salesByArea.get(area) || [];
       const recent = rows.filter(row => row[0] >= payload.recentStart);
       const broker = recent.filter(row => row[4] === 1);
       const sales = (broker.length ? broker : recent.filter(row => row[4] == null));
@@ -162,7 +175,7 @@ const MarketData = (() => {
         area, rows, n: sales.length, sale: sales.length ? median(sales.map(row => row[2])) : null,
         rent: rent.length ? median(rent.map(row => row[2])) : null, rentCount: rent.length,
       };
-    }).sort((a, b) => Number(b.n > 0) - Number(a.n > 0)
+    }).sort((a, b) => Number(Boolean(b.n || b.rentCount)) - Number(Boolean(a.n || a.rentCount))
       || Math.abs(a.area - preferredArea) - Math.abs(b.area - preferredArea) || b.n - a.n);
   }
 

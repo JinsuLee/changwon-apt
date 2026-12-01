@@ -1,6 +1,31 @@
 // 주택형은 동·호수표로 확인하고 Bay는 거실 주 전면의 창을 기준으로 센다.
 // 창 방향은 별도 근거가 확보된 경우에만 입력한다.
 const CHANGWON_UNIT_LAYOUTS = {
+  apt_9f1d29: {
+    planSource: "https://kbland.kr/se/c/12355",
+    areaTypes: {
+      84.94: { bay: "3Bay", layout: "판상형", pyung: 33, rooms: 3, baths: 2,
+        plan: "https://img.kr.gcp-karroter.net/realty/proptier/01KT55RNZZS9H9XBMCWHE88YQ9.png?f=webp&q=95&s=1000x1000&service=realty&t=inside" },
+      101.94: { pyung: 38, rooms: 3, baths: 2, plan: "https://file.kbland.kr/image/kbstar/land/img/alian/kms/complex/plane/basic/objctidnfr/KBM013845/13845_2_20260602297049.jpg" },
+      140.68: { pyung: 51, rooms: 4, baths: 2, plan: "https://file.kbland.kr/image/kbstar/land/img/alian/kms/complex/plane/basic/objctidnfr/KBM013845/13845_3_202606022971392.jpg" },
+      186.14: { pyung: 65, rooms: 5, baths: 2, plan: "https://file.kbland.kr/image/kbstar/land/img/alian/kms/complex/plane/basic/objctidnfr/KBM013845/13845_4_202606022972288.jpg" }
+    }
+  },
+  apt_102fae: {
+    planSource: "https://kbland.kr/se/c/14022",
+    areaTypes: {
+      84.88: { bay: "3Bay", layout: "판상형", supply: 110.098, pyung: 33, rooms: 3, baths: 2,
+        plan: "https://img.kr.gcp-karroter.net/realty/proptier/01KNVFSS6ZTB5ZYF14FV2AC628.png?f=webp&q=95&s=1000x1000&service=realty&t=inside" },
+      101.97: { pyung: 39, rooms: 3, baths: 2, plan: "https://file.kbland.kr/image/kbstar/land/img/alian/kms/complex/plane/basic/objctidnfr/KBM015642/15642_2_202606014576484.jpg" },
+      124.90: { pyung: 45, rooms: 3, baths: 2, plan: "https://file.kbland.kr/image/kbstar/land/img/alian/kms/complex/plane/basic/objctidnfr/KBM015642/15642_3_202606014577343.jpg" },
+      134.93: { pyung: 50, rooms: 4, baths: 2, plan: "https://file.kbland.kr/image/kbstar/land/img/alian/kms/complex/plane/basic/objctidnfr/KBM015642/15642_4_202606014578198.jpg" },
+      160.28: { pyung: 59, rooms: 4, baths: 2, plan: "https://file.kbland.kr/image/kbstar/land/img/alian/kms/complex/plane/basic/objctidnfr/KBM015642/15642_5_202606014579065.jpg" }
+    }
+  },
+  apt_c9a5ce: {
+    buildingSource: "https://juso.zzxxccvv.com/a/경남/창원시-의창구/의창대로/870",
+    buildings: { 101: 25, 102: 18, 103: 28, 104: 28, 105: 28, 106: 28 }
+  },
   thesharp1: {
     source: "https://cityplan.rsun.kr/photo/complex/apt_supply_mst/uploadfile_201410314982357.pdf",
     types: {

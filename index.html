@@ -12,11 +12,12 @@
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="./location-footprints.js?v=20261129-2"></script>
   <script src="./data/changwon_apartments.js?v=20261129-stairs"></script>
-  <script src="./data/changwon_unit_layouts.js?v=20261129-bearing"></script>
+  <script src="./data/changwon_unit_layouts.js?v=20261201-unit-plans"></script>
+  <script src="./data/changwon_unit_inventory.js?v=20261201"></script>
   <script src="./data/changwon_window_bearings.js?v=20261201"></script>
   <script src="./location-map.js?v=20261129-bearing"></script>
   <script src="./school-map.js?v=20261129-stairs"></script>
-  <script src="./market-data.js?v=20261130-history"></script>
+  <script src="./market-data.js?v=20261201-coverage"></script>
   <style>
     #loc-3d-wrap { isolation: isolate; }
     #loc-dong-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
@@ -210,7 +211,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm sm:text-base font-bold text-slate-900">동·호수별 구조 조회</h3>
-              <p class="text-[11px] text-slate-500 mt-0.5">공개 자료가 있는 구조만 색으로 표시합니다. 회색 번호는 구조와 세대 존재 여부를 확인해 주세요.</p>
+              <p id="unit-grid-coverage" class="text-[11px] text-slate-500 mt-0.5">공개 자료에서 동·호수와 세대 구조를 조회합니다.</p>
             </div>
             <button id="btn-edit-line-modal" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
               <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
@@ -283,6 +284,10 @@
 
               <p id="unit-layout-status" class="mb-2 text-xs text-slate-600" aria-live="polite"></p>
               <div id="unit-layout-sources" class="mb-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-blue-700"></div>
+              <details id="public-floorplan" hidden class="mb-2 rounded-lg border border-slate-200 p-2">
+                <summary class="cursor-pointer text-xs font-semibold text-slate-700">공개 평면도 보기</summary>
+                <div id="public-floorplan-image" class="mt-2 text-xs text-slate-600"></div>
+              </details>
               <button id="btn-show-layout-example" type="button" aria-pressed="false" class="mb-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700">예시 3D 보기</button>
               <div id="unit-spec-pills" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3"></div>
             </div>
@@ -555,6 +560,20 @@
 
       <!-- KPI Cards (Dynamic per complex) -->
       <div id="price-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      <details id="data-coverage" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <summary id="data-coverage-title" class="cursor-pointer text-sm font-bold text-slate-900">전체 단지 자료 점검</summary>
+        <p id="data-coverage-note" class="mt-2 text-xs text-slate-600"></p>
+        <div class="mt-3 overflow-x-auto">
+          <table class="w-full text-left text-xs whitespace-nowrap">
+            <thead class="bg-slate-100 text-slate-700"><tr>
+              <th class="px-2 py-2" scope="col">단지</th><th class="px-2 py-2" scope="col">동·호수</th>
+              <th class="px-2 py-2" scope="col">평면·구조</th><th class="px-2 py-2" scope="col">매매 신고</th>
+              <th class="px-2 py-2" scope="col">전세 신고</th>
+            </tr></thead>
+            <tbody id="data-coverage-rows" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </details>
 
       <!-- Pyung Type Price Summary Strip (Dynamic per complex) -->
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
@@ -650,6 +669,9 @@
             <p id="price-tx-source" class="text-[11px] text-slate-500" role="status"></p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <select id="tx-deal-filter" aria-label="실거래 유형" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium">
+              <option value="sales">매매</option><option value="jeonse">전세</option>
+            </select>
             <select id="tx-pyung-filter" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium">
               <option value="ALL">전체 평형</option>
 
@@ -1651,15 +1673,12 @@
 
     function buildCatalogComplex(entry) {
       const maxFloor = entry.maxFloor;
-      const exampleLine = { type: "예시 84㎡", area: 84.9, supply: 111.5, pyung: 33,
-        bay: "4Bay", layout: "판상형", dir: "남향", rooms: 3, baths: 2 };
       return {
         ...entry, shortName: entry.name, modelBasis: "reference", catalogOnly: true,
         roadAddr: entry.roadAddr || "", moveIn: entry.approvalDate || "미확인",
         floorRange: maxFloor ? `최고 ${maxFloor}층` : "최고층 미확인",
         ratio: "미확인", royalNote: "미확인", repPyung: 33, benchmarks: {},
-        buildings: { example: { name: "동 미확인", maxFloor: maxFloor || 15,
-          lines: Object.fromEntries([1, 2, 3, 4].map(line => [line, { ...exampleLine }])) } },
+        buildings: { example: { name: "동 미확인", maxFloor: maxFloor || 0, lines: {} } },
         recentTxLabel: "자료 대기", recentTxSub: "국토교통부 신고 데이터 미수신",
         marketSale: "자료 대기", marketJeonse: "자료 대기", growth1y: "—",
         growthSub: "", gaeumRank: "자료 대기", transactions: []
@@ -1671,10 +1690,31 @@
     }
 
     function applyVerifiedBuildings(complexes) {
+      for (const [id, [, dongs, count]] of Object.entries(CHANGWON_UNIT_INVENTORY.complexes)) {
+        const cx = complexes[id];
+        if (!cx) continue;
+        delete cx.buildings.example;
+        if (!cx.totalUnits) cx.totalUnits = count;
+        if (cx.catalogOnly) cx.dongCount = Object.keys(dongs).length;
+        for (const [dong, lines] of Object.entries(dongs)) {
+          const maxFloor = Math.max(...Object.values(lines).map(ranges => ranges.at(-1)[1]));
+          const existing = cx.buildings[dong];
+          cx.buildings[dong] = { ...existing, name: dong === "단일" ? "단일동" : `${dong}동`,
+            maxFloor, lines: existing?.lines || {} };
+        }
+      }
       for (const [id, data] of Object.entries(CHANGWON_UNIT_LAYOUTS)) {
         const cx = complexes[id];
-        if (!cx || !data.completeDongs) continue;
-        for (const dong of data.completeDongs) {
+        if (!cx) continue;
+        if (data.buildings) {
+          delete cx.buildings.example;
+          if (cx.catalogOnly) cx.dongCount = Object.keys(data.buildings).length;
+          for (const [dong, maxFloor] of Object.entries(data.buildings)) {
+            cx.buildings[dong] = { ...cx.buildings[dong], name: `${dong}동`, maxFloor,
+              lines: cx.buildings[dong]?.lines || {} };
+          }
+        }
+        for (const dong of data.completeDongs || []) {
           const lines = Object.values(data.dongs[dong]);
           const maxFloor = Math.max(...lines.map(line => line.maxFloor));
           cx.buildings[dong] = { ...cx.buildings[dong], name: `${dong}동`, maxFloor,
@@ -1846,22 +1886,48 @@
       return { floor: Math.floor(n / 100), line: n % 100, normalizedHo: n };
     }
 
+    function registeredUnitArea(cx, dong, parsed) {
+      const inventory = CHANGWON_UNIT_INVENTORY.complexes[cx.id];
+      const band = inventory?.[1][dong]?.[parsed.line]?.find(([min, max]) => parsed.floor >= min && parsed.floor <= max);
+      return band ? inventory[0][band[2]] : null;
+    }
+
+    function closestRegisteredUnit(cx, dong, ho) {
+      const lines = CHANGWON_UNIT_INVENTORY.complexes[cx.id]?.[1][dong];
+      if (!lines) return ho;
+      const unit = parseHo(ho);
+      let best = null;
+      let distance = Infinity;
+      for (const [line, ranges] of Object.entries(lines)) {
+        for (const [min, max] of ranges) {
+          const floor = Math.max(min, Math.min(unit.floor, max));
+          const diff = Math.abs(floor - unit.floor) * 100 + Math.abs(Number(line) - unit.line);
+          if (diff >= distance) continue;
+          best = floor * 100 + Number(line);
+          distance = diff;
+        }
+      }
+      return best ?? ho;
+    }
+
     function unitProfile(cx, dong, ho) {
       const parsed = parseHo(ho);
       const b = cx.buildings[dong];
       const official = CHANGWON_UNIT_LAYOUTS[cx.id];
-      const rule = official?.dongs[dong]?.[parsed.line];
+      const registeredArea = registeredUnitArea(cx, dong, parsed);
+      const rule = official?.dongs?.[dong]?.[parsed.line];
       const type = official?.units?.[dong]?.[parsed.normalizedHo]
         || (rule && parsed.floor >= (rule.minFloor || 1) && parsed.floor <= (rule.maxFloor || b?.maxFloor || 0) ? rule.type : "");
-      const published = official?.types[type] || {};
+      const linePlan = official?.types?.[type];
+      const verified = Boolean(linePlan && (!registeredArea || Math.abs(registeredArea - linePlan.area) <= 0.03));
+      const published = (verified ? linePlan : official?.areaTypes?.[registeredArea]) || {};
       const key = `${dong}:${parsed.normalizedHo}`;
       const entered = cx.unitDetails?.[key];
-      const real = { ...published, ...entered };
-      const verified = Boolean(type);
-      const outsideInventory = !verified && Boolean(official?.completeDongs?.includes(dong));
+      const real = { ...(registeredArea ? { area: registeredArea } : {}), ...published, ...entered };
+      const outsideInventory = !registeredArea && !verified && Boolean(official?.completeDongs?.includes(dong));
       const bearing = resolveUnitBearing(cx, dong, parsed, real.dir, verified, outsideInventory);
       if (bearing) real.dir = windowCompassName(bearing.azimuth);
-      return { real, entered, published, azimuth: bearing?.azimuth, bearing, verified, outsideInventory,
+      return { real, entered, published, registeredArea, azimuth: bearing?.azimuth, bearing, verified, outsideInventory,
         source: verified ? official.source : null, hasLayout: Boolean(real.bay && real.layout) };
     }
 
@@ -2871,6 +2937,7 @@
       container.querySelectorAll("[data-dong]").forEach(btn => {
         btn.addEventListener("click", () => {
           state.selectedDong = btn.dataset.dong;
+          state.selectedHo = closestRegisteredUnit(cx, state.selectedDong, state.selectedHo);
           state.layoutExample = null;
           syncFormInputs();
           renderPage1();
@@ -2885,8 +2952,15 @@
       state.selectedHo = parsed.normalizedHo;
 
       const source = CHANGWON_UNIT_LAYOUTS[cx.id];
-      const hasInventory = source?.completeDongs?.includes(state.selectedDong);
-      const lines = Object.keys(hasInventory ? source.dongs[state.selectedDong] : b.lines).map(Number);
+      const inventory = CHANGWON_UNIT_INVENTORY.complexes[cx.id]?.[1][state.selectedDong];
+      const documented = source?.dongs?.[state.selectedDong];
+      const custom = Object.keys(cx.unitDetails || {}).filter(key => key.startsWith(`${state.selectedDong}:`))
+        .map(key => parseHo(key.split(":")[1]));
+      const lines = [...new Set([...Object.keys(inventory || {}), ...Object.keys(documented || {}), ...custom.map(unit => unit.line)].map(Number))].sort((a, b) => a - b);
+      const listed = CHANGWON_UNIT_INVENTORY.complexes[cx.id]?.[2];
+      document.getElementById("unit-grid-coverage").textContent = listed
+        ? `공시자료 ${listed.toLocaleString("ko-KR")}세대 · 색상은 구조가 확인된 세대에 표시합니다.`
+        : "공개 동·호수 자료와 직접 입력한 세대를 표시합니다.";
       const columns = Math.max(1, lines.length);
       const gridStyle = `grid-template-columns: repeat(${columns}, minmax(0, 1fr))`;
       const headers = document.getElementById("line-headers");
@@ -2895,24 +2969,26 @@
 
       const gridEl = document.getElementById("unit-grid");
       const rows = [];
-      for (let floor = b.maxFloor; lines.length && floor >= 1; floor--) {
+      const maxFloor = Math.max(b.maxFloor || 0, ...custom.map(unit => unit.floor));
+      for (let floor = maxFloor; lines.length && floor >= 1; floor--) {
         const cells = lines.map(line => {
           const ho = floor * 100 + line;
-          const { real, verified } = unitProfile(cx, state.selectedDong, ho);
-          if (hasInventory && !verified) return "<span></span>";
+          const { real, verified, registeredArea, entered } = unitProfile(cx, state.selectedDong, ho);
+          if (!registeredArea && !verified && !entered) return "<span></span>";
           const selected = ho === parsed.normalizedHo;
-          const dimmed = state.bayFilter !== "ALL" && state.bayFilter !== real.bay;
+          const dimmed = state.bayFilter !== "ALL" && real.bay && state.bayFilter !== real.bay;
           const color = real.bay === "4Bay" ? "bg-emerald-50 border-emerald-200 text-emerald-900"
             : real.bay === "3Bay" ? "bg-violet-50 border-violet-200 text-violet-900"
             : real.bay === "2Bay" ? "bg-amber-50 border-amber-200 text-amber-900"
             : "bg-slate-50 border-slate-200 text-slate-600";
-          const label = [real.type, real.layout, real.bay].filter(Boolean).join(" · ") || "구조 미확인";
+          const size = real.type || (real.area ? `${real.area}㎡` : "");
+          const label = [size, real.layout || "구조 미확인", real.bay].filter(Boolean).join(" · ");
           return `<button type="button" data-ho="${ho}" aria-pressed="${selected}" aria-label="${ho}호 ${label}" class="unit-cell rounded-lg border px-1 py-1.5 text-[11px] font-semibold ${color} ${dimmed && !selected ? "opacity-25" : ""} ${selected ? "!bg-blue-600 !text-white !border-blue-700" : ""}">
-            ${ho}<span class="block text-[10px] font-normal">${[real.bay || real.type, real.dir].filter(Boolean).join(" · ") || "미확인"}</span></button>`;
+            ${ho}<span class="block text-[10px] font-normal">${[real.bay || size, real.dir].filter(Boolean).join(" · ") || "미확인"}</span></button>`;
         }).join("");
-        rows.push(`<div class="grid gap-1.5" style="${gridStyle}">${cells}</div>`);
+        if (cells.includes("<button")) rows.push(`<div class="grid gap-1.5" style="${gridStyle}">${cells}</div>`);
       }
-      if (!rows.length) rows.push('<p class="text-xs text-slate-500">위에서 동 번호와 호수를 직접 입력해 주세요.</p>');
+      if (!rows.length) rows.push('<p class="text-xs text-slate-500">이 동의 공개 호수 자료가 없습니다. 동 번호와 호수는 위에서 직접 입력할 수 있습니다.</p>');
       gridEl.innerHTML = rows.join("");
 
       gridEl.querySelectorAll("[data-ho]").forEach(btn => {
@@ -2931,17 +3007,16 @@
       const profile = unitProfile(cx, state.selectedDong, parsed.normalizedHo);
       const { real } = profile;
       const hasExample = layoutExampleIsOpen(cx, state.selectedDong, parsed.normalizedHo);
-      const floorTier = parsed.floor <= 9 ? "저층" : parsed.floor <= 19 ? "중층" : "고층";
       document.getElementById("selected-unit-badge").textContent = `${cx.shortName} ${b.name} ${parsed.normalizedHo}호`;
       document.getElementById("selected-bay-badge").textContent = [real.layout, real.bay].filter(Boolean).join(" · ") || "구조 미확인";
       document.getElementById("selected-dir-badge").textContent = profile.bearing
         ? compassText(profile.azimuth) : "거실 방향 미확인";
-      document.getElementById("selected-unit-title").textContent = real.type
-        ? `${real.type} · ${real.area ? `전용 ${real.area}㎡` : "전용면적 미확인"}` : "타입·전용면적 미확인";
+      document.getElementById("selected-unit-title").textContent = [real.type, real.area ? `전용 ${real.area}㎡` : "전용면적 미확인"].filter(Boolean).join(" · ");
       document.getElementById("selected-unit-sub").textContent = `${parsed.floor}층${state.memo ? " · " + state.memo : ""}`;
       document.getElementById("floorplan-card-title").textContent = "세대 평면 확인";
       const badge = document.getElementById("floorplan-vent-tag");
-      badge.textContent = profile.entered ? "직접 입력 포함" : profile.verified ? "공개 자료 확인" : "공개 자료 미확인";
+      badge.textContent = profile.entered ? "직접 입력 포함" : profile.hasLayout ? "평면 자료 확인"
+        : profile.registeredArea ? "동·호수와 전용면적 확인" : "공개 자료 미확인";
       const status = document.getElementById("unit-layout-status");
       const missing = [!real.layout && "구조", !real.bay && "Bay", !profile.bearing && "거실 방향"].filter(Boolean);
       const notes = [profile.bearing?.label, missing.length && `${missing.join("·")} 자료 미확인`].filter(Boolean);
@@ -2949,6 +3024,10 @@
       const links = document.getElementById("unit-layout-sources");
       links.replaceChildren();
       const sources = [["동·호수 배치 자료", profile.source], ["타입 평면도 원본", profile.published.plan], ...(profile.bearing?.links || [])];
+      if (profile.registeredArea) sources.push(["국토부 동·호수·전용면적 자료", CHANGWON_UNIT_INVENTORY.source]);
+      const layoutData = CHANGWON_UNIT_LAYOUTS[cx.id];
+      if (layoutData?.planSource) sources.push(["단지 평면도 목록", layoutData.planSource]);
+      if (layoutData?.buildingSource) sources.push(["건축물대장 동 목록", layoutData.buildingSource]);
       if (!profile.bearing) sources.push(buildingBearingReference(cx, state.selectedDong));
       if (cx.id === "yongji_thesharp") sources.push(["단지 평형별 평면도", "https://kbland.kr/se/c/31960"]);
       for (const [label, url] of sources) {
@@ -2960,6 +3039,15 @@
         link.rel = "noopener noreferrer";
         link.className = "font-semibold underline underline-offset-2";
         links.append(link);
+      }
+      const plan = document.getElementById("public-floorplan");
+      const imageURL = profile.published.plan || "";
+      const showsImage = /\.(?:jpg|png)(?:\?|$)/i.test(imageURL);
+      plan.hidden = !showsImage;
+      if (plan.dataset.url !== imageURL) {
+        plan.open = false;
+        plan.dataset.url = showsImage ? imageURL : "";
+        document.getElementById("public-floorplan-image").replaceChildren();
       }
 
       const exampleButton = document.getElementById("btn-show-layout-example");
@@ -2975,51 +3063,42 @@
         ? "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-bold transition shadow-sm"
         : "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold transition";
 
-      // Only compare against a matching published unit type.
-      const bm = cx.benchmarks[real.pyung];
-      document.getElementById("price-compare-label").textContent = bm ? `입력 호가 vs ${real.pyung}평 시세` : "입력 호가";
+      const live = liveMarket.get(cx.id);
+      const roundedArea = Math.round((profile.registeredArea || real.area) * 100) / 100;
+      const stats = live && liveMarketPayload
+        ? MarketData.statistics(live, liveMarketPayload).find(item => item.area === roundedArea) : null;
+      const rent = state.dealType === "전세";
+      const benchmark = rent ? stats?.rent : stats?.sale;
+      const count = rent ? stats?.rentCount : stats?.n;
+      document.getElementById("price-compare-label").textContent = benchmark
+        ? `입력 호가 vs ${roundedArea}㎡ ${state.dealType} 실거래` : "입력 호가";
       document.getElementById("price-compare-value").textContent = state.askingPrice > 0
         ? `${state.dealType} ${state.askingPrice.toFixed(2)}억` : "호가 미입력";
       const verdictEl = document.getElementById("price-compare-verdict");
-
-      if (!bm) {
-        verdictEl.textContent = "비교 시세 미수신";
-        verdictEl.className = "text-xs font-semibold text-slate-500 mt-0.5";
-      } else if (state.dealType === "매매") {
-        const range = floorTier === "저층" ? bm.low : (floorTier === "중층" ? bm.mid : bm.high);
-        if (state.askingPrice < range[0]) {
-          verdictEl.textContent = `급매/저평가 (${floorTier} 적정 ${range[0]}~${range[1]}억)`;
-          verdictEl.className = "text-xs font-semibold text-emerald-600 mt-0.5";
-        } else if (state.askingPrice <= range[1]) {
-          verdictEl.textContent = `적정 호가 범위 (${range[0]}~${range[1]}억)`;
-          verdictEl.className = "text-xs font-semibold text-blue-600 mt-0.5";
-        } else {
-          verdictEl.textContent = `시세 대비 높음 (적정 ${range[0]}~${range[1]}억)`;
-          verdictEl.className = "text-xs font-semibold text-rose-600 mt-0.5";
-        }
-      } else {
-        const diff = (state.askingPrice - bm.jeonse).toFixed(2);
-        verdictEl.textContent = `평균 전세 ${bm.jeonse}억 대비 ${diff > 0 ? '+' : ''}${diff}억`;
-        verdictEl.className = diff <= 0 ? "text-xs font-semibold text-emerald-600 mt-0.5" : "text-xs font-semibold text-amber-600 mt-0.5";
-      }
+      const delta = state.askingPrice > 0 && benchmark ? Math.round(state.askingPrice * 10000) - benchmark : null;
+      const diffText = delta === null ? "" : delta === 0 ? " · 호가 동일"
+        : ` · 호가 ${MarketData.formatPrice(Math.abs(delta))} ${delta > 0 ? "높음" : "낮음"}`;
+      verdictEl.textContent = benchmark ? `최근 3개월 ${count}건 중앙값 ${MarketData.formatPrice(benchmark)}${diffText}${live.combinedName ? " · 단지 통합 신고" : ""}`
+        : "같은 전용면적의 최근 거래 표본 없음";
+      verdictEl.className = "text-xs font-semibold text-slate-600 mt-0.5";
 
       const pyungPrice = real.pyung ? Math.round((state.askingPrice * 10000) / real.pyung) : 0;
       document.getElementById("unit-spec-pills").innerHTML = `
         <div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
           <div class="text-[10px] text-slate-500">공급 / 전용면적</div>
-          <div class="text-xs font-bold text-slate-900 mt-0.5">${real.supply && real.area ? `${real.supply}㎡ / ${real.area}㎡` : "미확인"}</div>
+          <div class="text-xs font-bold text-slate-900 mt-0.5">${real.supply ? `${real.supply}㎡` : "—"} / ${real.area ? `${real.area}㎡` : "—"}</div>
         </div>
         <div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
           <div class="text-[10px] text-slate-500">입력 호가 평당가</div>
           <div class="text-xs font-bold text-blue-700 mt-0.5">${pyungPrice ? `${pyungPrice.toLocaleString()}만원/평` : "—"}</div>
         </div>
         <div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
-          <div class="text-[10px] text-slate-500">단지 평균 매매가</div>
-          <div class="text-xs font-bold text-slate-900 mt-0.5">${bm ? bm.sale.toFixed(2) + "억" : "—"}</div>
+          <div class="text-[10px] text-slate-500">같은 면적 매매 중앙값</div>
+          <div class="text-xs font-bold text-slate-900 mt-0.5">${MarketData.formatPrice(stats?.sale)}</div>
         </div>
         <div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
-          <div class="text-[10px] text-slate-500">단지 평균 전세가</div>
-          <div class="text-xs font-bold text-slate-900 mt-0.5">${bm ? bm.jeonse.toFixed(2) + "억" : "—"}</div>
+          <div class="text-[10px] text-slate-500">같은 면적 전세 중앙값</div>
+          <div class="text-xs font-bold text-slate-900 mt-0.5">${MarketData.formatPrice(stats?.rent)}</div>
         </div>
       `;
     }
@@ -3159,8 +3238,13 @@
       return JSON.stringify([date, type, dong, floor, price]);
     }
 
-    function priceTransactions(cx) {
+    function priceTransactions(cx, deal = "sales") {
       const live = liveMarket.get(cx.id);
+      if (deal === "jeonse") {
+        return (live?.jeonse || []).map(([date, area, amount, floor]) => ({
+          date, area, floor, amount, price: amount / 10000, type: areaLabel(area), dong: "미공개"
+        }));
+      }
       const original = new Set((DEFAULT_COMPLEXES[cx.id]?.transactions || []).map(transactionKey));
       const existing = Array.isArray(cx.transactions) ? cx.transactions : [];
       const entered = existing.filter(t => t.source === "manual" || !original.has(transactionKey(t)));
@@ -3177,21 +3261,23 @@
     function representativeMarket(cx) {
       const live = liveMarket.get(cx.id);
       if (!live || !liveMarketPayload) return null;
-      return MarketData.statistics(live, liveMarketPayload)[0] || null;
+      return MarketData.statistics(live, liveMarketPayload).find(item => item.n > 0) || null;
     }
 
     function renderPriceKPIs() {
       const cx = getActiveComplex();
       const live = liveMarket.get(cx.id);
       const stats = live ? MarketData.statistics(live, liveMarketPayload) : [];
-      const rep = stats[0];
-      const latest = live?.sales[0];
+      const rep = stats.find(item => item.n > 0);
+      const repRent = stats.find(item => item.rentCount > 0);
+      const latest = live?.sales?.[0];
       const avg = rep?.sale;
-      const lastJeonse = rep?.rent;
+      const lastJeonse = repRent?.rent;
       const snapshot = liveMarketPayload?.snapshot;
       const kbPrice = live?.referenceMarket;
       const source = [
         snapshot ? `확인 자료 · ${liveMarketPayload.updatedAt}` : "국토부 신고 · 최근 3개월 중앙값",
+        live?.rentSource && "전세는 공개 조회 표본",
         live?.combinedName,
       ].filter(Boolean).join(" · ");
       const tiles = [
@@ -3199,8 +3285,8 @@
           latest ? `${latest[0]} · ${latest[3]}층${latest[1] ? ` · ${areaLabel(latest[1])}` : ""}` : "연결된 신고 내역 없음"],
         ["매매 참고 시세", MarketData.formatPrice(avg), rep?.n
           ? `${areaLabel(rep.area)} · 최근 3개월 ${rep.n}건 중앙값` : "최근 3개월 면적별 시세 자료 부족"],
-        ["전세 참고 시세", MarketData.formatPrice(lastJeonse), rep?.rentCount
-          ? `${areaLabel(rep.area)} · 전세 ${rep.rentCount}건 중앙값` : "최근 3개월 전세 표본 없음"],
+        ["전세 참고 시세", MarketData.formatPrice(lastJeonse), repRent?.rentCount
+          ? `${areaLabel(repRent.area)} · 전세 ${repRent.rentCount}건 중앙값` : "최근 3개월 전세 표본 없음"],
         kbPrice
           ? ["KB 매매 일반가", MarketData.formatPrice(kbPrice.sale), `${areaLabel(kbPrice.area)} · ${kbPrice.date}`]
           : ["전용 평당가", rep?.n ? `${Math.round(avg * 3.3058 / rep.area).toLocaleString("ko-KR")}만` : "—",
@@ -3232,7 +3318,7 @@
       const areaControl = document.getElementById("price-history-area-control");
       const areaSelect = document.getElementById("price-history-area");
       const period = document.getElementById("price-history-period");
-      const stats = live ? MarketData.statistics(live, liveMarketPayload) : [];
+      const stats = live ? MarketData.statistics(live, liveMarketPayload).filter(item => item.rows.length) : [];
       const areas = stats.map(item => item.area).sort((a, b) => a - b);
       const selected = chartAreaSelection?.id === cx.id ? chartAreaSelection.area : null;
       const area = areas.includes(selected) ? selected : stats[0]?.area;
@@ -3391,14 +3477,29 @@
 
     function renderTransactionsTable() {
       const cx = getActiveComplex();
-      document.getElementById("tx-table-title").textContent = `${cx.name} 실거래 내역`;
+      const deal = document.getElementById("tx-deal-filter").value;
+      const isRent = deal === "jeonse";
+      const label = isRent ? "전세" : "매매";
+      document.getElementById("tx-table-title").textContent = `${cx.name} ${label} 실거래 내역`;
       const live = liveMarket.get(cx.id);
       const source = document.getElementById("price-tx-source");
-      source.textContent = live
-        ? [`국토교통부 매매 신고자료 · ${liveMarketPayload.snapshot ? "복구 자료" : "수집"} ${liveMarketPayload.updatedAt}`,
+      const sourceURL = isRent ? live?.rentSource : live?.saleSource;
+      const sourceDate = isRent ? live?.rentCheckedAt || liveMarketPayload?.jeonseUpdatedAt : liveMarketPayload?.updatedAt;
+      source.textContent = live?.[deal]?.length
+        ? [`국토교통부 ${label} 신고자료 · ${sourceURL ? "공개 조회 표본" : "수집"} ${sourceDate || ""}`,
           live.combinedName].filter(Boolean).join(" · ")
-        : "아직 연결된 국토교통부 매매 신고자료가 없습니다.";
-      let list = priceTransactions(cx);
+        : `현재 연결된 ${label} 신고자료가 없습니다.`;
+      if (!live?.[deal]?.length && live?.checkedNote) source.textContent += ` ${live.checkedNote}`;
+      if (sourceURL || live?.checkedSource) {
+        const link = document.createElement("a");
+        link.href = sourceURL || live.checkedSource;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.className = "ml-1 text-blue-700 underline";
+        link.textContent = "조회 출처";
+        source.append(link);
+      }
+      let list = priceTransactions(cx, deal);
       const areas = [...new Set(list.map(t => t.area).filter(Number.isFinite))].sort((a, b) => a - b);
       const filter = document.getElementById("tx-pyung-filter");
       filter.replaceChildren(new Option("전체 면적", "ALL"), ...areas.map(area => new Option(areaLabel(area), String(area))));
@@ -3529,6 +3630,7 @@
     function renderPage2() {
       renderPriceKPIs();
       renderTransactionsTable();
+      renderDataCoverage();
       renderNeighborhoodPrices();
       renderYearlyChart();
       const showGaeum = GAEUM_PYUNG_RANK.some(d => d.id === getActiveComplex().id);
@@ -3538,6 +3640,33 @@
         renderRivalChart();
         renderGaeumBarChart();
       }
+    }
+
+    function renderDataCoverage() {
+      const complexes = Object.values(DEFAULT_COMPLEXES).filter(isSelectableComplex);
+      document.getElementById("data-coverage-title").textContent = `전체 단지 자료 점검 (${complexes.length}개 단지)`;
+      if (!document.getElementById("data-coverage").open) return;
+      const inventory = CHANGWON_UNIT_INVENTORY.complexes;
+      const officialCount = complexes.filter(cx => inventory[cx.id] || CHANGWON_UNIT_LAYOUTS[cx.id]?.dongs).length;
+      const marketCounts = key => complexes.filter(cx => liveMarket.get(cx.id)?.[key]?.length).length;
+      document.getElementById("data-coverage-note").textContent =
+        `공시·분양 자료 동·호수 ${officialCount}개 단지 · 매매 ${marketCounts("sales")}개 · 전세 ${marketCounts("jeonse")}개`;
+      const rows = document.getElementById("data-coverage-rows");
+      rows.innerHTML = complexes.map(cx => {
+        const data = inventory[cx.id];
+        const plan = CHANGWON_UNIT_LAYOUTS[cx.id];
+        const dongStatus = data ? `${Object.keys(data[1]).length}동 · ${data[2].toLocaleString("ko-KR")}세대`
+          : plan?.dongs ? `${Object.keys(plan.dongs).length}동 · 분양 자료`
+          : plan?.buildings ? `${Object.keys(plan.buildings).length}동 · 호수 미확인` : "공시 목록 미연결";
+        const planStatus = plan?.dongs || Object.values(plan?.areaTypes || {}).some(type => type.bay && type.layout)
+          ? "구조 자료 있음" : plan?.areaTypes ? "평면도 출처 있음" : "자료 미확인";
+        const live = liveMarket.get(cx.id);
+        const record = key => live?.[key]?.length ? `${live[key].length.toLocaleString("ko-KR")}건 · ${live[key][0][0]}` : "자료 없음";
+        return `<tr><th scope="row" class="px-2 py-2 font-medium"><button type="button" data-coverage-id="${cx.id}"
+          class="text-blue-700 underline">${priceEscape(cx.name)}</button></th>
+          <td class="px-2 py-2">${dongStatus}</td>
+          <td class="px-2 py-2">${planStatus}</td><td class="px-2 py-2">${record("sales")}</td><td class="px-2 py-2">${record("jeonse")}</td></tr>`;
+      }).join("");
     }
 
     // ==================== 8. RENDERING PAGE 3 (관심 매물 노트 & 부동산 가격 평가) ====================
@@ -3914,7 +4043,7 @@
         const firstDong = Object.keys(cx.buildings)[0];
         state.selectedDong = firstDong;
         const maxF = cx.buildings[firstDong].maxFloor;
-        state.selectedHo = Math.max(1, Math.min(15, maxF)) * 100 + 1;
+        state.selectedHo = closestRegisteredUnit(cx, firstDong, Math.max(1, Math.min(15, maxF)) * 100 + 1);
         state.layoutExample = null;
         const bmKeys = Object.keys(cx.benchmarks);
         const bm = cx.benchmarks[cx.repPyung] || cx.benchmarks[bmKeys[0]];
@@ -4150,6 +4279,32 @@
       });
 
       document.querySelectorAll(".rival-cb").forEach(cb => cb.addEventListener("change", () => renderRivalChart()));
+      document.getElementById("public-floorplan").addEventListener("toggle", event => {
+        const plan = event.currentTarget;
+        const frame = document.getElementById("public-floorplan-image");
+        if (!plan.open || !plan.dataset.url || frame.childNodes.length) return;
+        const image = document.createElement("img");
+        image.className = "w-full max-w-lg mx-auto object-contain";
+        image.alt = "선택한 전용면적의 공개 기본 평면도";
+        image.addEventListener("error", () => {
+          if (image.parentNode === frame) frame.textContent = "평면도 이미지를 불러오지 못했습니다. 위의 출처에서 열 수 있습니다.";
+        }, { once: true });
+        image.src = plan.dataset.url;
+        frame.append(image);
+      });
+      document.getElementById("data-coverage").addEventListener("toggle", renderDataCoverage);
+      document.getElementById("data-coverage-rows").addEventListener("click", event => {
+        const id = event.target.closest("[data-coverage-id]")?.dataset.coverageId;
+        if (!id) return;
+        const selector = document.getElementById("complex-selector");
+        selector.value = id;
+        selector.dispatchEvent(new Event("change"));
+      });
+      document.getElementById("tx-deal-filter").addEventListener("change", () => {
+        state.txPyungFilter = "ALL";
+        transactionLimit = 25;
+        renderTransactionsTable();
+      });
       document.getElementById("tx-pyung-filter").addEventListener("change", e => {
         state.txPyungFilter = e.target.value;
         transactionLimit = 25;
@@ -4196,7 +4351,8 @@
       document.getElementById("btn-export-csv").addEventListener("click", () => {
         const cx = getActiveComplex();
         const header = "단지명,계약일,평형타입,동,층,실거래가(억원)\n";
-        const rows = priceTransactions(cx).map(t => `${cx.name},${t.date},${t.type},${t.dong},${t.floor},${t.price}`).join("\n");
+        const deal = document.getElementById("tx-deal-filter").value;
+        const rows = priceTransactions(cx, deal).map(t => `${cx.name},${t.date},${t.type},${t.dong},${t.floor},${t.price}`).join("\n");
         const blob = new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -4291,9 +4447,14 @@
         const payload = await res.json();
         return payload?.schema === 2 && Array.isArray(payload.complexes) && payload.complexes.length ? payload : null;
       };
-      const [official, snapshot] = await Promise.all([
+      const readReferences = async () => {
+        const res = await fetch("./data/changwon_price_references.json", { cache: "no-cache" });
+        return res.ok ? res.json() : null;
+      };
+      const [official, snapshot, published] = await Promise.all([
         read("./data/changwon_live.json").catch(() => null),
         read("./data/changwon_market_snapshot.json").catch(() => null),
+        readReferences().catch(() => null),
       ]);
       const payload = official || snapshot;
       if (!payload) return;
@@ -4307,6 +4468,25 @@
           if (reference?.referenceMarket) item.referenceMarket = reference.referenceMarket;
           if (!official.jeonseUpdatedAt && reference?.jeonse) item.jeonse = reference.jeonse;
         }
+      }
+      for (const [id, reference] of Object.entries(published?.complexes || {})) {
+        if (!DEFAULT_COMPLEXES[id]) continue;
+        const existing = liveMarket.get(id);
+        const item = { sales: [], ...(existing || {}) };
+        if (!item.sales.length && reference.sales?.length) {
+          item.sales = reference.sales;
+          item.saleSource = reference.saleSource;
+        }
+        if (!official?.jeonseUpdatedAt && reference.jeonse?.length) {
+          item.jeonse = reference.jeonse;
+          item.rentSource = reference.rentSource;
+          item.rentCheckedAt = published.checkedAt;
+        }
+        if (reference.checkedNote) {
+          item.checkedNote = reference.checkedNote;
+          item.checkedSource = reference.checkedSource;
+        }
+        if (item.sales.length || item.jeonse?.length || item.checkedNote) liveMarket.set(id, item);
       }
       const initial = representativeMarket(getActiveComplex());
       if (initial) neighborhoodBand = MarketData.areaBand(initial.area);
