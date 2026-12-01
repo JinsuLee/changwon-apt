@@ -13,6 +13,8 @@
   <script src="./location-footprints.js?v=20261129-2"></script>
   <script src="./data/changwon_apartments.js?v=20261129-stairs"></script>
   <script src="./data/changwon_unit_layouts.js?v=20261201-unit-plans"></script>
+  <script src="./data/changwon_floorplans.js?v=20261201"></script>
+  <script src="./favorite-share.js?v=20261201"></script>
   <script src="./data/changwon_unit_inventory.js?v=20261201"></script>
   <script src="./data/changwon_window_bearings.js?v=20261201"></script>
   <script src="./location-map.js?v=20261129-bearing"></script>
@@ -284,9 +286,10 @@
 
               <p id="unit-layout-status" class="mb-2 text-xs text-slate-600" aria-live="polite"></p>
               <div id="unit-layout-sources" class="mb-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-blue-700"></div>
-              <details id="public-floorplan" hidden class="mb-2 rounded-lg border border-slate-200 p-2">
-                <summary class="cursor-pointer text-xs font-semibold text-slate-700">공개 평면도 보기</summary>
-                <div id="public-floorplan-image" class="mt-2 text-xs text-slate-600"></div>
+              <div id="public-floorplan-image" class="mb-3 text-xs text-slate-600" hidden></div>
+              <details id="complex-floorplans" class="mb-3 rounded-lg border border-slate-200 px-3 py-2">
+                <summary id="complex-floorplan-title" class="cursor-pointer text-xs font-bold text-slate-800">단지 평면도</summary>
+                <div id="complex-floorplan-list" class="mt-2 space-y-2 text-xs text-slate-600"></div>
               </details>
               <button id="btn-show-layout-example" type="button" aria-pressed="false" class="mb-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700">예시 3D 보기</button>
               <div id="unit-spec-pills" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3"></div>
@@ -799,6 +802,22 @@
         <!-- Fav Summary KPIs -->
         <div id="fav-kpi-row" class="grid grid-cols-3 gap-3"></div>
       </div>
+
+      <details class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <summary class="cursor-pointer text-sm font-bold text-slate-900">관심 매물 공유 · 불러오기</summary>
+        <div class="mt-3 space-y-2">
+          <p class="text-xs text-slate-600">공유 ID에는 매물 가격과 메모가 포함됩니다. 다른 기기에서 ID를 붙여넣으면 같은 동·호수 정보를 갱신합니다. 매물을 수정한 뒤에는 새 ID를 만들어 공유하세요.</p>
+          <label for="fav-share-id" class="block text-xs font-semibold text-slate-700">공유 ID</label>
+          <textarea id="fav-share-id" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"
+            class="w-full rounded-lg border border-slate-300 p-2 font-mono text-xs" placeholder="공유 ID를 붙여넣으세요"></textarea>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-make-fav-id" type="button" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">공유 ID 만들기</button>
+            <button id="btn-copy-fav-id" type="button" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold">복사</button>
+            <button id="btn-load-fav-id" type="button" class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white">불러오기</button>
+          </div>
+          <p id="fav-share-status" role="status" class="text-xs text-slate-700"></p>
+        </div>
+      </details>
 
       <!-- Favorited Listing Cards Grid -->
       <div id="fav-cards-container" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
@@ -1920,10 +1939,15 @@
         || (rule && parsed.floor >= (rule.minFloor || 1) && parsed.floor <= (rule.maxFloor || b?.maxFloor || 0) ? rule.type : "");
       const linePlan = official?.types?.[type];
       const verified = Boolean(linePlan && (!registeredArea || Math.abs(registeredArea - linePlan.area) <= 0.03));
-      const published = (verified ? linePlan : official?.areaTypes?.[registeredArea]) || {};
+      const known = (verified ? linePlan : official?.areaTypes?.[registeredArea]) || {};
+      const byArea = CHANGWON_FLOORPLANS[cx.id]?.plans.filter(plan => plan.area === registeredArea);
+      const catalog = byArea?.find(plan => known.type && plan.type === known.type)
+        || (byArea?.length === 1 ? byArea[0] : null);
+      const published = catalog
+        ? { ...catalog, ...known, plan: isFloorplanImage(known.plan) ? known.plan : catalog.plan } : known;
       const key = `${dong}:${parsed.normalizedHo}`;
       const entered = cx.unitDetails?.[key];
-      const real = { ...(registeredArea ? { area: registeredArea } : {}), ...published, ...entered };
+      const real = { ...published, ...(registeredArea ? { area: registeredArea } : {}), ...entered };
       const outsideInventory = !registeredArea && !verified && Boolean(official?.completeDongs?.includes(dong));
       const bearing = resolveUnitBearing(cx, dong, parsed, real.dir, verified, outsideInventory);
       if (bearing) real.dir = windowCompassName(bearing.azimuth);
@@ -2668,7 +2692,7 @@
       const uichang = allCx.filter(c => c.district === "의창구" || (!c.district && (c.address || "").includes("의창구")));
       const others = allCx.filter(c => !seongsan.includes(c) && !uichang.includes(c));
       const optHtml = list => list.map(cx =>
-        `<option value="${cx.id}" ${cx.id === state.activeComplexId ? 'selected' : ''}>${cx.name}</option>`
+        `<option value="${cx.id}" ${cx.id === state.activeComplexId ? 'selected' : ''}>${priceEscape(cx.name)}</option>`
       ).join("");
       let groups = "";
       if (seongsan.length) groups += `<optgroup label="창원시 성산구 (${seongsan.length}개 단지)">${optHtml(seongsan)}</optgroup>`;
@@ -2734,7 +2758,7 @@
         </div>
         <div class="bg-white rounded-xl border border-slate-200 p-3">
           <p class="text-[11px] text-slate-500">최고층 / 입주</p>
-          <p class="text-sm font-bold text-slate-900 mt-0.5">${cx.floorRange} · ${cx.moveIn.split(' ')[0]}</p>
+          <p class="text-sm font-bold text-slate-900 mt-0.5">${priceEscape(cx.floorRange)} · ${priceEscape(cx.moveIn.split(' ')[0])}</p>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 p-3">
           <p class="text-[11px] text-slate-500">건폐율 / 용적률</p>
@@ -2745,9 +2769,9 @@
             <p class="text-[11px] font-semibold text-emerald-700">세대당 주차</p>
             <button id="btn-edit-parking" type="button" class="text-[10px] font-bold text-emerald-700 hover:underline">수정</button>
           </div>
-          <p id="parking-display-text" class="text-sm font-bold text-slate-900 mt-0.5">${cx.parking || "미등록"}</p>
+          <p id="parking-display-text" class="text-sm font-bold text-slate-900 mt-0.5">${priceEscape(cx.parking || "미등록")}</p>
           <div id="parking-edit-box" class="hidden mt-1.5 flex items-center gap-1">
-            <input id="parking-edit-input" type="text" value="${cx.parking || ''}" placeholder="예: 1.46대 (917대)" class="w-full min-w-0 rounded-lg border border-emerald-300 bg-white px-2 py-1 text-xs font-semibold text-slate-800" />
+            <input id="parking-edit-input" type="text" value="${priceEscape(cx.parking)}" placeholder="예: 1.46대 (917대)" class="w-full min-w-0 rounded-lg border border-emerald-300 bg-white px-2 py-1 text-xs font-semibold text-slate-800" />
             <button id="btn-save-parking" type="button" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shrink-0">저장</button>
           </div>
         </div>
@@ -2877,7 +2901,7 @@
         return `
           <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border ${isCurrent ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-700'}">
             <button type="button" data-load-id="${item.id}" class="font-semibold hover:underline">
-              ${cx.shortName} ${b?.name || `${item.dong}동`} ${parsed.normalizedHo}호 · ${real.layout || "구조 미확인"} · ${dispPrice}억
+              ${priceEscape(cx.shortName)} ${b?.name || `${item.dong}동`} ${parsed.normalizedHo}호 · ${real.layout || (real.plan ? "평면도 있음" : "구조 미확인")} · ${dispPrice}억
             </button>
             <button type="button" data-del-id="${item.id}" class="text-slate-400 hover:text-rose-600 ml-0.5" title="삭제">×</button>
           </div>
@@ -3000,6 +3024,87 @@
       });
     }
 
+    function isFloorplanImage(url) {
+      return /\.(?:jpe?g|png|webp)(?:\?|$)/i.test(url || "");
+    }
+
+    function floorplanLink(url, label) {
+      const link = document.createElement("a");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.className = "font-semibold text-blue-700 underline underline-offset-2";
+      link.textContent = label;
+      return link;
+    }
+
+    function showFloorplanImage(frame, url, label) {
+      const image = document.createElement("img");
+      image.alt = label;
+      image.className = "mx-auto max-h-[560px] w-full max-w-lg rounded border border-slate-100 object-contain";
+      image.decoding = "async";
+      image.referrerPolicy = "no-referrer";
+      image.addEventListener("error", () => {
+        const note = document.createElement("span");
+        note.textContent = "이미지를 불러오지 못했습니다. 평면도 제공처에서 열 수 있습니다.";
+        image.replaceWith(note);
+      }, { once: true });
+      image.src = url;
+      frame.replaceChildren(image);
+    }
+
+    function complexFloorplans(id) {
+      const original = CHANGWON_UNIT_LAYOUTS[id];
+      const areas = Object.entries(original?.areaTypes || {}).map(([area, data]) => ({ ...data, area: Number(area) }));
+      const rows = [...Object.values(original?.types || {}), ...areas, ...(CHANGWON_FLOORPLANS[id]?.plans || [])];
+      const result = new Map(), images = new Set();
+      for (const plan of rows) {
+        if (!plan.plan) continue;
+        const image = isFloorplanImage(plan.plan) ? plan.plan.split("?")[0] : null;
+        const area = plan.area ? Number(plan.area.toFixed(2)) : "";
+        const key = [plan.type || "", area].join(":");
+        if (image && images.has(image)) continue;
+        if (image) images.add(image);
+        if (!result.has(key) || (image && !isFloorplanImage(result.get(key).plan))) result.set(key, plan);
+      }
+      return [...result.values()];
+    }
+
+    function renderComplexFloorplans(cx) {
+      const panel = document.getElementById("complex-floorplans");
+      if (panel.dataset.id === cx.id) return;
+      panel.dataset.id = cx.id;
+      panel.open = false;
+      const list = document.getElementById("complex-floorplan-list");
+      const plans = complexFloorplans(cx.id);
+      const count = plans.length;
+      document.getElementById("complex-floorplan-title").textContent = "단지 평면도 · " + (count ? count + "개 타입" : "원본 미확인");
+      const note = document.createElement("p");
+      note.textContent = count ? "이 단지에 공개된 타입입니다. 선택한 세대의 평면도는 위에서 확인할 수 있습니다."
+        : "이 단지의 공개 평면도 원본을 아직 확인하지 못했습니다.";
+      list.replaceChildren(note);
+      for (const plan of plans) {
+        const type = [plan.type, plan.area ? "전용 " + Number(plan.area.toFixed(2)) + "㎡" : ""].filter(Boolean).join(" · ");
+        const row = document.createElement("details");
+        row.className = "rounded border border-slate-200 px-2.5 py-2";
+        const summary = document.createElement("summary");
+        summary.className = "cursor-pointer font-semibold text-slate-800";
+        summary.textContent = type || "타입 도면";
+        const image = document.createElement("div");
+        image.className = "my-2";
+        row.append(summary, image, floorplanLink(plan.plan, "평면도 원본 열기"));
+        if (plan.source) row.append(document.createTextNode(" · "), floorplanLink(plan.source, "제공처"));
+        if (isFloorplanImage(plan.plan)) row.addEventListener("toggle", () => {
+          if (row.open && !image.childNodes.length) showFloorplanImage(image, plan.plan, cx.name + " " + type + " 평면도");
+        });
+        list.append(row);
+      }
+      const source = CHANGWON_FLOORPLANS[cx.id]?.source || CHANGWON_UNIT_LAYOUTS[cx.id]?.planSource;
+      if (source) list.append(floorplanLink(source, "단지 자료 출처"));
+      if (!count) list.append(floorplanLink("https://search.naver.com/search.naver?query=" +
+        encodeURIComponent(cx.name + " " + (cx.district || "창원") + " 평면도"), "단지 평면도 검색"));
+    }
+
     function renderSelectedUnitDetail() {
       const cx = getActiveComplex();
       const b = cx.buildings[state.selectedDong];
@@ -3008,22 +3113,24 @@
       const { real } = profile;
       const hasExample = layoutExampleIsOpen(cx, state.selectedDong, parsed.normalizedHo);
       document.getElementById("selected-unit-badge").textContent = `${cx.shortName} ${b.name} ${parsed.normalizedHo}호`;
-      document.getElementById("selected-bay-badge").textContent = [real.layout, real.bay].filter(Boolean).join(" · ") || "구조 미확인";
+      document.getElementById("selected-bay-badge").textContent = [real.layout, real.bay].filter(Boolean).join(" · ") || (real.plan ? "평면도 있음" : "구조 미확인");
       document.getElementById("selected-dir-badge").textContent = profile.bearing
         ? compassText(profile.azimuth) : "거실 방향 미확인";
       document.getElementById("selected-unit-title").textContent = [real.type, real.area ? `전용 ${real.area}㎡` : "전용면적 미확인"].filter(Boolean).join(" · ");
       document.getElementById("selected-unit-sub").textContent = `${parsed.floor}층${state.memo ? " · " + state.memo : ""}`;
       document.getElementById("floorplan-card-title").textContent = "세대 평면 확인";
       const badge = document.getElementById("floorplan-vent-tag");
-      badge.textContent = profile.entered ? "직접 입력 포함" : profile.hasLayout ? "평면 자료 확인"
+      badge.textContent = profile.entered ? "직접 입력 포함" : real.plan ? "공개 평면도 확인" : profile.hasLayout ? "구조 확인"
         : profile.registeredArea ? "동·호수와 전용면적 확인" : "공개 자료 미확인";
       const status = document.getElementById("unit-layout-status");
-      const missing = [!real.layout && "구조", !real.bay && "Bay", !profile.bearing && "거실 방향"].filter(Boolean);
+      const missing = [!real.layout && (real.plan ? "판상·타워형" : "구조"), !real.bay && "Bay", !profile.bearing && "거실 방향"].filter(Boolean);
       const notes = [profile.bearing?.label, missing.length && `${missing.join("·")} 자료 미확인`].filter(Boolean);
       status.textContent = profile.outsideInventory ? "공개 배치표에서 이 호수를 찾을 수 없습니다." : notes.join(" · ");
       const links = document.getElementById("unit-layout-sources");
       links.replaceChildren();
-      const sources = [["동·호수 배치 자료", profile.source], ["타입 평면도 원본", profile.published.plan], ...(profile.bearing?.links || [])];
+      const sources = [["동·호수 배치 자료", profile.source], ["타입 평면도 원본", profile.published.plan],
+        ["평면도 제공처", profile.published.plan && (profile.published.source || CHANGWON_FLOORPLANS[cx.id]?.source)],
+        ["면적·타입 대조 자료", profile.published.areaSource], ...(profile.bearing?.links || [])];
       if (profile.registeredArea) sources.push(["국토부 동·호수·전용면적 자료", CHANGWON_UNIT_INVENTORY.source]);
       const layoutData = CHANGWON_UNIT_LAYOUTS[cx.id];
       if (layoutData?.planSource) sources.push(["단지 평면도 목록", layoutData.planSource]);
@@ -3040,15 +3147,15 @@
         link.className = "font-semibold underline underline-offset-2";
         links.append(link);
       }
-      const plan = document.getElementById("public-floorplan");
-      const imageURL = profile.published.plan || "";
-      const showsImage = /\.(?:jpg|png)(?:\?|$)/i.test(imageURL);
-      plan.hidden = !showsImage;
-      if (plan.dataset.url !== imageURL) {
-        plan.open = false;
-        plan.dataset.url = showsImage ? imageURL : "";
-        document.getElementById("public-floorplan-image").replaceChildren();
+      const image = document.getElementById("public-floorplan-image");
+      const url = profile.published.plan || "";
+      image.hidden = !isFloorplanImage(url);
+      if (image.dataset.url !== url) {
+        image.dataset.url = url;
+        if (image.hidden) image.replaceChildren();
+        else showFloorplanImage(image, url, cx.name + " " + (real.type || real.area + "㎡") + " 평면도");
       }
+      renderComplexFloorplans(cx);
 
       const exampleButton = document.getElementById("btn-show-layout-example");
       exampleButton.hidden = profile.hasLayout || Boolean(profile.bearing);
@@ -3648,9 +3755,11 @@
       if (!document.getElementById("data-coverage").open) return;
       const inventory = CHANGWON_UNIT_INVENTORY.complexes;
       const officialCount = complexes.filter(cx => inventory[cx.id] || CHANGWON_UNIT_LAYOUTS[cx.id]?.dongs).length;
+      const planCounts = new Map(complexes.map(cx => [cx.id, complexFloorplans(cx.id).length]));
+      const plansAvailable = [...planCounts.values()].filter(count => count > 0).length;
       const marketCounts = key => complexes.filter(cx => liveMarket.get(cx.id)?.[key]?.length).length;
       document.getElementById("data-coverage-note").textContent =
-        `공시·분양 자료 동·호수 ${officialCount}개 단지 · 매매 ${marketCounts("sales")}개 · 전세 ${marketCounts("jeonse")}개`;
+        `공시·분양 자료 동·호수 ${officialCount}개 단지 · 공개 평면도 ${plansAvailable}개 · 매매 ${marketCounts("sales")}개 · 전세 ${marketCounts("jeonse")}개`;
       const rows = document.getElementById("data-coverage-rows");
       rows.innerHTML = complexes.map(cx => {
         const data = inventory[cx.id];
@@ -3658,8 +3767,8 @@
         const dongStatus = data ? `${Object.keys(data[1]).length}동 · ${data[2].toLocaleString("ko-KR")}세대`
           : plan?.dongs ? `${Object.keys(plan.dongs).length}동 · 분양 자료`
           : plan?.buildings ? `${Object.keys(plan.buildings).length}동 · 호수 미확인` : "공시 목록 미연결";
-        const planStatus = plan?.dongs || Object.values(plan?.areaTypes || {}).some(type => type.bay && type.layout)
-          ? "구조 자료 있음" : plan?.areaTypes ? "평면도 출처 있음" : "자료 미확인";
+        const count = planCounts.get(cx.id);
+        const planStatus = count ? "평면도 " + count + "개 타입" : "원본 미확인";
         const live = liveMarket.get(cx.id);
         const record = key => live?.[key]?.length ? `${live[key].length.toLocaleString("ko-KR")}건 · ${live[key][0][0]}` : "자료 없음";
         return `<tr><th scope="row" class="px-2 py-2 font-medium"><button type="button" data-coverage-id="${cx.id}"
@@ -3699,6 +3808,90 @@
       persistState();
     }
 
+    function favoriteShareSnapshot() {
+      const ids = new Set(state.savedListings.map(item => item.complexId));
+      const complexes = [...ids].filter(id => /^cx-\d+$/.test(id) && Object.hasOwn(state.complexes, id)).map(id => {
+        const { name, address, totalUnits, moveIn, parking } = state.complexes[id];
+        return { id, name, address, totalUnits: Math.max(0, Number(totalUnits) || 0), moveIn: moveIn || "", parking: parking || "" };
+      });
+      return { complexes, listings: state.savedListings.map(item => ({
+        ...item, ho: Number(item.ho), memo: item.memo || "", agency: item.agency || "",
+        tags: Array.isArray(item.tags) ? item.tags : []
+      })) };
+    }
+
+    function importFavoriteShare(snapshot) {
+      const complexes = { ...state.complexes };
+      for (const cx of snapshot.complexes) {
+        if (!Object.hasOwn(complexes, cx.id)) {
+          complexes[cx.id] = buildCatalogComplex({ ...cx, approvalDate: cx.moveIn, roadAddr: cx.address, maxFloor: 0 });
+        }
+      }
+      for (const item of snapshot.listings) {
+        if (!Object.hasOwn(complexes, item.complexId)) throw new Error("앱에서 찾을 수 없는 단지가 들어 있습니다.");
+        const cx = complexes[item.complexId];
+        if (Object.hasOwn(cx.buildings, item.dong)) continue;
+        const building = { name: item.dong + "동", maxFloor: parseHo(item.ho).floor, lines: {} };
+        complexes[cx.id] = { ...cx, buildings: { ...cx.buildings, [item.dong]: building } };
+      }
+      const savedListings = FavoriteShare.merge(state.savedListings, snapshot.listings, () => "fav-" + crypto.randomUUID());
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ complexes, savedListings }));
+      state.complexes = complexes;
+      state.savedListings = savedListings;
+      state.favComplexFilter = "ALL";
+      state.favSort = "rank";
+      renderComplexSelector();
+      renderSavedListings();
+      renderPage3();
+    }
+
+    function bindFavoriteSharing() {
+      const input = document.getElementById("fav-share-id");
+      const status = document.getElementById("fav-share-status");
+      const make = document.getElementById("btn-make-fav-id");
+      const load = document.getElementById("btn-load-fav-id");
+      input.maxLength = FavoriteShare.maxIdLength;
+      input.addEventListener("input", () => { status.textContent = ""; });
+      make.addEventListener("click", async () => {
+        if (!state.savedListings.length) {
+          status.textContent = "공유할 관심 매물이 없습니다.";
+          return;
+        }
+        make.disabled = load.disabled = true;
+        try {
+          input.value = await FavoriteShare.encode(favoriteShareSnapshot());
+          status.textContent = "공유 ID를 만들었습니다. 복사해서 다른 기기에서 불러오세요.";
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          make.disabled = load.disabled = false;
+        }
+      });
+      document.getElementById("btn-copy-fav-id").addEventListener("click", async () => {
+        if (!input.value.trim()) return;
+        try {
+          await navigator.clipboard.writeText(input.value.trim());
+          status.textContent = "공유 ID를 복사했습니다.";
+        } catch {
+          input.focus();
+          input.select();
+          status.textContent = "선택된 공유 ID를 복사해 주세요.";
+        }
+      });
+      load.addEventListener("click", async () => {
+        make.disabled = load.disabled = true;
+        try {
+          const snapshot = await FavoriteShare.decode(input.value);
+          importFavoriteShare(snapshot);
+          status.textContent = "관심 매물 " + snapshot.listings.length + "건을 불러왔습니다.";
+        } catch (error) {
+          status.textContent = error.name === "QuotaExceededError" ? "이 기기의 저장 공간이 부족합니다." : error.message;
+        } finally {
+          make.disabled = load.disabled = false;
+        }
+      });
+    }
+
     function renderPage3() {
       updateFavBadge();
       document.getElementById("fav-sort").value = state.favSort;
@@ -3727,7 +3920,7 @@
         </div>
         <div class="rounded-xl bg-amber-50/70 border border-amber-200 p-3">
           <p class="text-[11px] text-amber-800">최고 평가 매물</p>
-          <p class="text-sm sm:text-base font-bold text-amber-950 mt-0.5 truncate">${topLabel}</p>
+          <p class="text-sm sm:text-base font-bold text-amber-950 mt-0.5 truncate">${priceEscape(topLabel)}</p>
         </div>
       `;
 
@@ -3770,8 +3963,8 @@
             <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
               <div>
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">${cx.name}</span>
-                  <span class="text-xs font-bold ${real.bay === '4Bay' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'} px-2 py-0.5 rounded-md">${[real.bay, real.layout].filter(Boolean).join(" ") || "구조 미확인"}</span>
+                  <span class="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">${priceEscape(cx.name)}</span>
+                  <span class="text-xs font-bold ${real.bay === '4Bay' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'} px-2 py-0.5 rounded-md">${[real.bay, real.layout].filter(Boolean).join(" ") || (real.plan ? "평면도 있음" : "구조 미확인")}</span>
                   <span class="text-[11px] font-semibold bg-amber-50 text-amber-800 px-2 py-0.5 rounded-md">${sunSummary ? `${real.dir} · 춘·추분 추정 ${sunSummary.totalHours.toFixed(1)}h` : "일조 미확인"}</span>
                 </div>
                 <h3 class="text-base sm:text-lg font-bold text-slate-900 mt-1.5">${b.name} ${parsed.normalizedHo}호 <span class="text-sm font-medium text-slate-500">(${real.type || "타입 미확인"} · ${parsed.floor}층)</span></h3>
@@ -3803,7 +3996,7 @@
               </div>
               <div>
                 <label class="block text-[11px] font-semibold text-slate-600 mb-1">부동산 (중개소명 / 연락처)</label>
-                <input type="text" value="${(item.agency || '').replace(/"/g, '&quot;')}" placeholder="예: 가음정문 부동산 010-..." data-fav-agency="${item.id}" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="text" value="${priceEscape(item.agency)}" placeholder="예: 가음정문 부동산 010-..." data-fav-agency="${item.id}" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
             </div>
 
@@ -3829,7 +4022,7 @@
             <!-- Memo Textarea -->
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">임장 · 중개사 상담 메모</label>
-              <textarea rows="3" data-fav-memo="${item.id}" placeholder="내부 수리 상태, 입주 가능일, 네고 가능 폭, 앞동 뷰, 소음 여부 등을 기록해 두세요." class="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500">${item.memo || ''}</textarea>
+              <textarea rows="3" data-fav-memo="${item.id}" placeholder="내부 수리 상태, 입주 가능일, 네고 가능 폭, 앞동 뷰, 소음 여부 등을 기록해 두세요." class="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500">${priceEscape(item.memo)}</textarea>
             </div>
           </article>
         `;
@@ -4279,19 +4472,6 @@
       });
 
       document.querySelectorAll(".rival-cb").forEach(cb => cb.addEventListener("change", () => renderRivalChart()));
-      document.getElementById("public-floorplan").addEventListener("toggle", event => {
-        const plan = event.currentTarget;
-        const frame = document.getElementById("public-floorplan-image");
-        if (!plan.open || !plan.dataset.url || frame.childNodes.length) return;
-        const image = document.createElement("img");
-        image.className = "w-full max-w-lg mx-auto object-contain";
-        image.alt = "선택한 전용면적의 공개 기본 평면도";
-        image.addEventListener("error", () => {
-          if (image.parentNode === frame) frame.textContent = "평면도 이미지를 불러오지 못했습니다. 위의 출처에서 열 수 있습니다.";
-        }, { once: true });
-        image.src = plan.dataset.url;
-        frame.append(image);
-      });
       document.getElementById("data-coverage").addEventListener("toggle", renderDataCoverage);
       document.getElementById("data-coverage-rows").addEventListener("click", event => {
         const id = event.target.closest("[data-coverage-id]")?.dataset.coverageId;
@@ -4362,6 +4542,7 @@
       });
 
       // Page 3 Controls
+      bindFavoriteSharing();
       document.getElementById("fav-complex-filter").addEventListener("change", e => { state.favComplexFilter = e.target.value; renderPage3(); });
       document.getElementById("fav-sort").addEventListener("change", e => { state.favSort = e.target.value; renderPage3(); });
       document.getElementById("btn-export-fav-csv").addEventListener("click", () => {
