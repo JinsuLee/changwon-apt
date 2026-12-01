@@ -325,12 +325,12 @@
             </div>
 
             <!-- Three.js 3D Viewport -->
-            <div class="relative rounded-xl overflow-hidden border border-slate-300 bg-slate-200">
+            <div id="unit-model-viewport" class="hidden relative rounded-xl overflow-hidden border border-slate-300 bg-slate-200">
               <div id="sun-3d-canvas-wrap" class="w-full h-80 sm:h-96 select-none cursor-grab active:cursor-grabbing"></div>
 
               <!-- Top-Left 3D HUD -->
               <div class="pointer-events-none absolute top-3 left-3 bg-slate-900/80 backdrop-blur-sm text-white rounded-xl px-3 py-2 text-[11px] space-y-0.5 max-w-[240px]">
-                <div id="hud-unit-label" class="font-bold text-amber-300">202동 1601호 · 4Bay 남서향</div>
+                <div id="hud-unit-label" class="font-bold text-amber-300"></div>
                 <div id="hud-solar-angles" class="hidden text-slate-200" data-sunlight-only></div>
                 <div id="hud-shade-info" class="hidden text-emerald-300" data-sunlight-only></div>
               </div>
@@ -347,6 +347,11 @@
               <div class="pointer-events-none absolute bottom-2.5 left-3 bg-white/85 backdrop-blur-sm text-slate-700 text-[10px] font-medium px-2.5 py-1 rounded-lg border border-slate-200/80">
                 드래그: 360° 회전 · 휠: 확대/축소<span class="hidden" data-sunlight-only> · 밝은 영역 = 모의 햇빛</span>
               </div>
+            </div>
+            <div id="unit-model-fallback" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <p id="unit-model-fallback-title" class="text-sm font-semibold text-slate-800"></p>
+              <div id="unit-model-fallback-bays" class="mt-2 grid gap-1" aria-label="거실과 같은 전면에 놓인 공간"></div>
+              <p class="mt-1 text-center text-xs text-slate-600">거실 기준 전면</p>
             </div>
 
             <!-- Time Slider + Play Control -->
@@ -2574,6 +2579,19 @@
       }
     }
 
+    function renderFallbackLayout(lineInfo, shapeNote) {
+      document.getElementById("unit-model-fallback-title").textContent = `2D 전면 배치 · ${shapeNote}`;
+      const front = document.getElementById("unit-model-fallback-bays");
+      const count = { "2Bay": 2, "3Bay": 3, "4Bay": 4 }[lineInfo.bay] || 3;
+      front.style.gridTemplateColumns = `repeat(${count}, minmax(0, 1fr))`;
+      front.replaceChildren(...Array.from({ length: count }, (_, i) => {
+        const room = document.createElement("span");
+        room.className = "rounded-md border border-b-4 border-slate-300 border-b-sky-500 bg-white py-4 text-center text-xs text-slate-800";
+        room.textContent = i === 1 ? "거실" : "침실";
+        return room;
+      }));
+    }
+
     // ==================== 6. COMPLEX SWITCHING & PAGE 1 RENDERING ====================
     function renderComplexSelector() {
       const sel = document.getElementById("complex-selector");
@@ -3035,13 +3053,17 @@
       const lineInfo = unitModel(profile, b, parsed, cx);
       const side = Number(lineInfo.side) || 0;
       const modelKey = JSON.stringify([lineInfo.bay, lineInfo.layout, lineInfo.pyung, side]);
+      const shapeNote = profile.hasLayout ? `${profile.real.layout} ${profile.real.bay} 도식` : "예시 구조";
+      document.getElementById("unit-model-viewport").classList.toggle("hidden", !threeCtx.ready);
+      document.getElementById("unit-model-fallback").classList.toggle("hidden", threeCtx.ready);
       if (threeCtx.ready && threeCtx.modelKey !== modelKey) {
         rebuild3DApartmentModel(lineInfo);
         threeCtx.modelKey = modelKey;
+      } else if (!threeCtx.ready) {
+        renderFallbackLayout(lineInfo, shapeNote);
       }
       if (changedVisibility) window.dispatchEvent(new Event("resize"));
 
-      const shapeNote = profile.hasLayout ? `${profile.real.layout} ${profile.real.bay} 도식` : "예시 구조";
       if (!showSunlight) {
         note.textContent = `${shapeNote} · 거실 방향 미확인`;
         document.getElementById("hud-unit-label").textContent = `${b.name} ${parsed.normalizedHo}호 · ${shapeNote}`;
