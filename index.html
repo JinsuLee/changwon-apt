@@ -13,7 +13,7 @@
   <script src="./location-footprints.js?v=20261129-2"></script>
   <script src="./data/changwon_apartments.js?v=20261129-stairs"></script>
   <script src="./data/changwon_unit_layouts.js?v=20261129-bearing"></script>
-  <script src="./data/changwon_window_bearings.js?v=20261129-bearing"></script>
+  <script src="./data/changwon_window_bearings.js?v=20261201"></script>
   <script src="./location-map.js?v=20261129-bearing"></script>
   <script src="./school-map.js?v=20261129-stairs"></script>
   <script src="./market-data.js?v=20261130-history"></script>
@@ -294,14 +294,13 @@
               <div>
                 <h4 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-1.5">
                   <i data-lucide="sun" class="w-4 h-4 text-amber-500"></i>
-                  3D 일조 시뮬레이터
+                  <span id="unit-model-title">3D 세대 구조</span>
                 </h4>
-                <p class="text-[11px] text-slate-500 mt-0.5">창원 위도와 선택한 창 방향을 기준으로 직사광선을 추정합니다.</p>
                 <p id="sun-model-note" class="text-xs font-medium text-amber-800 mt-1" aria-live="polite"></p>
               </div>
 
               <!-- Season Switcher -->
-              <div class="flex items-center bg-slate-100 p-1 rounded-xl" id="season-group">
+              <div class="hidden flex items-center bg-slate-100 p-1 rounded-xl" id="season-group" data-sunlight-only>
                 <button type="button" data-season="summer" class="season-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600">하지(6월)</button>
                 <button type="button" data-season="equinox" class="season-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-amber-700 shadow-sm">춘·추분</button>
                 <button type="button" data-season="winter" class="season-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600">동지(12월)</button>
@@ -310,7 +309,7 @@
 
             <div id="unit-simulation" class="hidden space-y-4">
             <!-- Solar KPI Row -->
-            <div class="grid grid-cols-3 gap-2.5">
+            <div class="hidden grid grid-cols-3 gap-2.5" data-sunlight-only>
               <div class="rounded-xl bg-amber-50/70 border border-amber-200/70 p-3">
                 <p class="text-[11px] text-amber-800">직사광선 가능 시간</p>
                 <p id="sun-total-hours" class="text-base sm:text-lg font-bold text-amber-900 mt-0.5">6.5시간</p>
@@ -332,26 +331,26 @@
               <!-- Top-Left 3D HUD -->
               <div class="pointer-events-none absolute top-3 left-3 bg-slate-900/80 backdrop-blur-sm text-white rounded-xl px-3 py-2 text-[11px] space-y-0.5 max-w-[240px]">
                 <div id="hud-unit-label" class="font-bold text-amber-300">202동 1601호 · 4Bay 남서향</div>
-                <div id="hud-solar-angles" class="text-slate-200">고도 54.2° · 방위각 194°</div>
-                <div id="hud-shade-info" class="text-emerald-300">16층 · 앞동 가림 없음</div>
+                <div id="hud-solar-angles" class="hidden text-slate-200" data-sunlight-only></div>
+                <div id="hud-shade-info" class="hidden text-emerald-300" data-sunlight-only></div>
               </div>
 
               <!-- Top-Right Camera Presets -->
               <div class="absolute top-3 right-3 flex flex-wrap gap-1 justify-end max-w-[225px]">
                 <button type="button" data-cam="iso" class="cam-preset-btn px-2 py-1 rounded-lg bg-white/90 hover:bg-white text-slate-800 text-[11px] font-semibold shadow-sm border border-slate-200">3D 항공</button>
-                <button type="button" data-cam="south" class="cam-preset-btn px-2 py-1 rounded-lg bg-white/90 hover:bg-white text-slate-800 text-[11px] font-semibold shadow-sm border border-slate-200">채광 정면</button>
+                <button type="button" data-cam="south" class="cam-preset-btn px-2 py-1 rounded-lg bg-white/90 hover:bg-white text-slate-800 text-[11px] font-semibold shadow-sm border border-slate-200">거실 정면</button>
                 <button type="button" data-cam="top" class="cam-preset-btn px-2 py-1 rounded-lg bg-white/90 hover:bg-white text-slate-800 text-[11px] font-semibold shadow-sm border border-slate-200">평면 탑뷰</button>
-                <button id="btn-toggle-front-bldg" type="button" class="px-2 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-semibold shadow-sm">가림 가정 OFF</button>
+                <button id="btn-toggle-front-bldg" type="button" class="hidden px-2 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-semibold shadow-sm" data-sunlight-only>가림 가정 OFF</button>
               </div>
 
               <!-- Bottom-Left Drag Hint -->
               <div class="pointer-events-none absolute bottom-2.5 left-3 bg-white/85 backdrop-blur-sm text-slate-700 text-[10px] font-medium px-2.5 py-1 rounded-lg border border-slate-200/80">
-                드래그: 360° 회전 · 휠: 확대/축소 · 밝은 영역 = 모의 햇빛
+                드래그: 360° 회전 · 휠: 확대/축소<span class="hidden" data-sunlight-only> · 밝은 영역 = 모의 햇빛</span>
               </div>
             </div>
 
             <!-- Time Slider + Play Control -->
-            <div class="space-y-2">
+            <div class="hidden space-y-2" data-sunlight-only>
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   <button id="btn-play-sun" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition">
@@ -369,7 +368,7 @@
             </div>
 
             <!-- Hourly Sunlight Timeline Bar -->
-            <div>
+            <div class="hidden" data-sunlight-only>
               <p class="text-xs font-semibold text-slate-700 mb-1.5">시간대별 직사광선 타임라인 (클릭하여 해당 시각 3D 확인)</p>
               <div id="sun-timeline-bar" class="grid gap-1"></div>
             </div>
@@ -1600,7 +1599,7 @@
 
     const EXTRA_CHANGWON_COMPLEXES = [
       // 성산구 주요 대단지
-      { id: "yongji_thesharp", district: "성산구", name: "용지 더샵 레이크파크", shortName: "용지더샵", address: "경남 창원시 성산구 외동반림로 156 (용호동)", roadAddr: "경남 창원시 성산구 외동반림로 156", totalUnits: 883, dongCount: 9, moveIn: "2017.11 (10년차)", floorRange: "최고 29층", maxFloor: 29, parking: "1.52대", repPyung: 34, sale: 11.00, dongs: ["101","102","103","104","105","106","107","108","109"] },
+      { id: "yongji_thesharp", district: "성산구", name: "용지 더샵 레이크파크", shortName: "용지더샵", address: "경남 창원시 성산구 외동반림로 156 (용호동)", roadAddr: "경남 창원시 성산구 외동반림로 156", totalUnits: 883, dongCount: 9, moveIn: "2017.11 (10년차)", floorRange: "최고 29층", maxFloor: 29, parking: "1.52대", repPyung: 34, sale: 11.00, dongs: ["101","102","103","104","105","106","107","108","109"], floors: [29,29,29,29,26,26,25,25,25] },
       { id: "yongji_ipark", district: "성산구", name: "용지 아이파크", shortName: "용지아이파크", address: "경남 창원시 성산구 원이대로579번길 13 (용호동)", roadAddr: "경남 창원시 성산구 원이대로579번길 13", totalUnits: 1036, dongCount: 10, moveIn: "2017.06 (10년차)", floorRange: "22~28층", maxFloor: 28, parking: "1.60대", repPyung: 34, sale: 10.80, dongs: ["101","102","103","104","105","106","107","108","109","110"] },
       { id: "banlim_tribien", district: "성산구", name: "반림 트리비앙", shortName: "반림트리비앙", address: "경남 창원시 성산구 원이대로 495 (반림동)", roadAddr: "경남 창원시 성산구 원이대로 495", totalUnits: 2610, dongCount: 32, moveIn: "2006.10 (20년차)", floorRange: "14~18층", maxFloor: 18, parking: "1.10대", repPyung: 34, sale: 7.25, fpStyle: "4bay_plate_84", dongs: ["101","102","103","104","105","106","107","108","109","110","111","112"] },
       { id: "banlim_noblepark", district: "성산구", name: "반림 노블파크", shortName: "반림노블파크", address: "경남 창원시 성산구 원이대로 449 (반림동)", roadAddr: "경남 창원시 성산구 원이대로 449", totalUnits: 2699, dongCount: 30, moveIn: "2007.12 (19년차)", floorRange: "15~20층", maxFloor: 20, parking: "1.15대", repPyung: 34, sale: 6.37, fpStyle: "4bay_plate_84", dongs: ["101","102","103","104","105","106","107","108","109","110","111","112"] },
@@ -1858,7 +1857,7 @@
       const bearing = resolveUnitBearing(cx, dong, parsed, real.dir, verified, outsideInventory);
       if (bearing) real.dir = windowCompassName(bearing.azimuth);
       return { real, entered, published, azimuth: bearing?.azimuth, bearing, verified, outsideInventory,
-        source: verified ? official.source : null, ready: Boolean(bearing) };
+        source: verified ? official.source : null, hasLayout: Boolean(real.bay && real.layout) };
     }
 
     function windowCompassName(azimuth) {
@@ -1897,6 +1896,12 @@
       return { azimuth, links, label: Number.isFinite(lineTarget) ? "배치 자료·지도 외벽 대조" : "동 공통 전면 추정 · 호라인 대조 자료 없음" };
     }
 
+    function buildingBearingReference(cx, dong) {
+      const data = CHANGWON_WINDOW_BEARINGS[cx.id];
+      const reference = data?.referenceDongs?.[dong];
+      return reference ? [reference[0], reference[1] || data.referenceSource] : [];
+    }
+
     function registerInputDong(cx) {
       const selection = document.getElementById("input-dong").value;
       if (selection !== "enter-dong") return selection;
@@ -1916,12 +1921,11 @@
       return state.layoutExample === `${cx.id}:${dong}:${ho}`;
     }
 
-    function exampleUnitModel(profile, building, parsed, cx) {
+    function unitModel(profile, building, parsed, cx) {
       const template = building.lines[parsed.line] || {};
       return { pyung: profile.real.pyung || template.pyung || cx.repPyung || 33,
         bay: profile.real.bay || template.bay || "4Bay",
         layout: profile.real.layout || template.layout || "판상형",
-        dir: profile.real.dir || "남향",
         side: profile.real.side };
     }
 
@@ -2106,30 +2110,31 @@
         ground.receiveShadow = true;
         scene.add(ground);
 
-        // Compass Ring & Cardinal Markers
+        const compass = new THREE.Group();
+        scene.add(compass);
         const ring = new THREE.Mesh(
           new THREE.RingGeometry(7.9, 8.06, 72),
           new THREE.MeshBasicMaterial({ color: 0x64748b, side: THREE.DoubleSide, transparent: true, opacity: 0.5 })
         );
         ring.rotation.x = -Math.PI / 2;
         ring.position.y = 0.01;
-        scene.add(ring);
+        compass.add(ring);
 
         const northSp = createLabelSprite("N 북", "#334155", "#ffffff");
         northSp.position.set(0, 0.4, -8.9);
-        scene.add(northSp);
+        compass.add(northSp);
 
         const southSp = createLabelSprite("S 남", "#d97706", "#ffffff");
         southSp.position.set(0, 0.4, 8.9);
-        scene.add(southSp);
+        compass.add(southSp);
 
         const eastSp = createLabelSprite("E 동", "#0284c7", "#ffffff");
         eastSp.position.set(8.9, 0.4, 0);
-        scene.add(eastSp);
+        compass.add(eastSp);
 
         const westSp = createLabelSprite("W 서", "#4f46e5", "#ffffff");
         westSp.position.set(-8.9, 0.4, 0);
-        scene.add(westSp);
+        compass.add(westSp);
 
         const sunSphere = new THREE.Mesh(
           new THREE.SphereGeometry(0.58, 24, 24),
@@ -2162,6 +2167,7 @@
         threeCtx.sunLight = sunLight;
         threeCtx.hemiLight = hemiLight;
         threeCtx.sunSphere = sunSphere;
+        threeCtx.compass = compass;
         threeCtx.woodTex = makeWoodTexture();
         threeCtx.tileTex = makeTileTexture("#cbd5e1", "#94a3b8");
         threeCtx.bathTileTex = makeTileTexture("#bfdbfe", "#93c5fd");
@@ -2480,6 +2486,8 @@
       if (threeCtx.sunArcLine) {
         threeCtx.scene.remove(threeCtx.sunArcLine);
         threeCtx.sunArcLine.geometry.dispose();
+        threeCtx.sunArcLine.material.dispose();
+        threeCtx.sunArcLine = null;
       }
       const pts = [];
       const R = 15.0;
@@ -2503,6 +2511,8 @@
     function update3DSunScene(b, parsed, lineInfo, cur, azimuth) {
       if (!threeCtx.ready) return;
 
+      threeCtx.sunLight.visible = true;
+      threeCtx.compass.visible = true;
       const rotY = (180 - azimuth) * Math.PI / 180;
       threeCtx.aptGroup.rotation.y = rotY;
 
@@ -2921,6 +2931,8 @@
       const links = document.getElementById("unit-layout-sources");
       links.replaceChildren();
       const sources = [["동·호수 배치 자료", profile.source], ["타입 평면도 원본", profile.published.plan], ...(profile.bearing?.links || [])];
+      if (!profile.bearing) sources.push(buildingBearingReference(cx, state.selectedDong));
+      if (cx.id === "yongji_thesharp") sources.push(["단지 평형별 평면도", "https://kbland.kr/se/c/31960"]);
       for (const [label, url] of sources) {
         if (!url) continue;
         const link = document.createElement("a");
@@ -2933,7 +2945,7 @@
       }
 
       const exampleButton = document.getElementById("btn-show-layout-example");
-      exampleButton.hidden = profile.ready;
+      exampleButton.hidden = profile.hasLayout || Boolean(profile.bearing);
       exampleButton.textContent = hasExample ? "예시 3D 닫기" : "예시 3D 보기";
       exampleButton.setAttribute("aria-pressed", String(hasExample));
 
@@ -2999,37 +3011,59 @@
       const b = cx.buildings[state.selectedDong];
       const parsed = parseHo(state.selectedHo);
       const profile = unitProfile(cx, state.selectedDong, parsed.normalizedHo);
-      const active = profile.ready || layoutExampleIsOpen(cx, state.selectedDong, parsed.normalizedHo);
+      const showSunlight = Boolean(profile.bearing);
+      const active = showSunlight || profile.hasLayout || layoutExampleIsOpen(cx, state.selectedDong, parsed.normalizedHo);
       const simulation = document.getElementById("unit-simulation");
       const changedVisibility = simulation.classList.contains("hidden") === active;
       simulation.classList.toggle("hidden", !active);
-      document.getElementById("season-group").classList.toggle("hidden", !active);
+      document.querySelectorAll("[data-sunlight-only]").forEach(el => el.classList.toggle("hidden", !showSunlight));
+      document.getElementById("unit-model-title").textContent = showSunlight ? "3D 세대 구조 · 일조 시뮬레이터" : "3D 세대 구조";
       const note = document.getElementById("sun-model-note");
-      if (!active) {
+      if (!showSunlight) {
         document.getElementById("sun-total-hours").textContent = "—";
+        document.getElementById("sun-current-alt").textContent = "—";
         document.getElementById("sun-grade").textContent = "미확인";
         document.getElementById("sun-timeline-bar").replaceChildren();
         if (sunTimer) { clearInterval(sunTimer); sunTimer = null; }
         document.getElementById("play-sun-label").textContent = "일조 재생";
-        note.textContent = "거실 방향 자료 미확인 · 배치도와 대조해 4번 탭에서 거실 쪽 외벽을 지정하거나, 선택 세대 정보에서 방향을 입력할 수 있습니다.";
+      }
+      if (!active) {
+        note.textContent = "세대 구조와 거실 방향 자료 미확인";
         return;
       }
 
-      const lineInfo = exampleUnitModel(profile, b, parsed, cx);
-      const azimuth = profile.azimuth ?? DIR_AZIMUTH[lineInfo.dir];
+      const lineInfo = unitModel(profile, b, parsed, cx);
       const side = Number(lineInfo.side) || 0;
+      const modelKey = JSON.stringify([lineInfo.bay, lineInfo.layout, lineInfo.pyung, side]);
+      if (threeCtx.ready && threeCtx.modelKey !== modelKey) {
+        rebuild3DApartmentModel(lineInfo);
+        threeCtx.modelKey = modelKey;
+      }
+      if (changedVisibility) window.dispatchEvent(new Event("resize"));
+
+      const shapeNote = profile.hasLayout ? `${profile.real.layout} ${profile.real.bay} 도식` : "예시 구조";
+      if (!showSunlight) {
+        note.textContent = `${shapeNote} · 거실 방향 미확인`;
+        document.getElementById("hud-unit-label").textContent = `${b.name} ${parsed.normalizedHo}호 · ${shapeNote}`;
+        if (threeCtx.ready) {
+          threeCtx.aptGroup.rotation.y = 0;
+          threeCtx.frontBuilding.visible = false;
+          threeCtx.compass.visible = false;
+          threeCtx.sunSphere.visible = false;
+          threeCtx.sunLight.visible = false;
+          if (threeCtx.sunArcLine) threeCtx.sunArcLine.visible = false;
+          threeCtx.hemiLight.intensity = 0.95;
+          threeCtx.scene.background.setHex(0xcbd5e1);
+        }
+        return;
+      }
+
+      const azimuth = profile.azimuth;
       const obstruction = state.showFrontBuilding;
       const maxFloor = b.maxFloor || parsed.floor;
       const summary = computeDailySunSummary(state.season, azimuth, parsed.floor, maxFloor, side, obstruction);
       const cur = evaluateUnitSunlight(state.sunHour, state.season, azimuth, parsed.floor, maxFloor, side, obstruction);
-      const modelKey = JSON.stringify([lineInfo.bay, lineInfo.layout, lineInfo.pyung, side]);
-      if (threeCtx.modelKey !== modelKey) {
-        rebuild3DApartmentModel(lineInfo);
-        threeCtx.modelKey = modelKey;
-      }
-      const shapeNote = profile.real.layout && profile.real.bay ? `${profile.real.layout} ${profile.real.bay} 도식` : "3D 평면 예시";
-      note.textContent = `${profile.bearing?.label || "예시 · 방향 가정"} · ${compassText(azimuth)} · ${shapeNote} · 주변 건물·지형 미반영${obstruction ? " · 가림 가정 적용" : ""}`;
-      if (changedVisibility) window.dispatchEvent(new Event("resize"));
+      note.textContent = `${profile.bearing.label} · ${compassText(azimuth)} · ${shapeNote} · 주변 건물·지형 미반영${obstruction ? " · 가림 가정 적용" : ""}`;
 
       document.getElementById("sun-total-hours").textContent = `${summary.totalHours.toFixed(1)}시간`;
       document.getElementById("sun-current-alt").textContent = cur.altDeg > 0 ? `${cur.altDeg.toFixed(1)}°` : "일몰";
@@ -3563,7 +3597,7 @@
         const parsed = parseHo(item.ho);
         const profile = unitProfile(cx, item.dong, parsed.normalizedHo);
         const { real } = profile;
-        const sunSummary = profile.ready ? computeDailySunSummary("equinox", profile.azimuth, parsed.floor,
+        const sunSummary = profile.bearing ? computeDailySunSummary("equinox", profile.azimuth, parsed.floor,
           b.maxFloor || parsed.floor, Number(real.side) || 0) : null;
         const bm = cx.benchmarks[real.pyung];
         const agentP = item.agentPrice != null ? item.agentPrice : item.price;

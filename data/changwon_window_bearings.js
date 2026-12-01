@@ -8,6 +8,9 @@ const CHANGWON_WINDOW_BEARINGS = {
       "102": [null, 185, 185],
       "103": [null, 166, 166],
       "104": [null, 185, 185]
+    },
+    referenceDongs: {
+      "103": ["84B 매물 남서향 · 호라인 미공개", "https://realty.daangn.com/articles/5166085"]
     }
   },
   thesharp2: {
@@ -17,6 +20,7 @@ const CHANGWON_WINDOW_BEARINGS = {
       "206": [null, 169, 169]
     },
     evidence: {
+      "203": ["203동 전용 98㎡ 매물의 거실 방향", "https://town.aipartner.com/memul/T1157627415"],
       "206": ["206동 20층 84C 매물의 거실 방향", "https://realty.daangn.com/articles/5013371"]
     },
     buildingFront: {
@@ -29,6 +33,31 @@ const CHANGWON_WINDOW_BEARINGS = {
     dongs: {
       "302": [null, 166, 166],
       "305": [null, 166, 166]
+    },
+    evidence: {
+      "305": ["305동 8층 84C 매물의 거실 방향", "https://town.aipartner.com/memul/T1156131544"]
+    },
+    // 분양공고의 판상형 주동을 리치고 동별 방향과 지도 외벽에 대조했다.
+    buildingFront: {
+      "301": [215, 4, 2, 21],
+      "303": [215, 4, 2, 21],
+      "304": [215, 4, 2, 21]
+    },
+    buildingSource: ["동별 배치와 전면 방향", "https://m.richgo.ai/realty/danji/a2HTram?priceType=meme&pyeongType=39"]
+  },
+  yongji_thesharp: {
+    // 공개 동별 대표 향. 세대의 거실 방향 또는 일조 계산에는 사용하지 않는다.
+    referenceSource: "https://m.richgo.ai/realty/danji/a7EzTGS?priceType=meme&pyeongType=44",
+    referenceDongs: {
+      "101": ["동 대표 남서향"],
+      "102": ["동 대표 남향"],
+      "103": ["동 대표 남서향"],
+      "104": ["동 대표 남서향"],
+      "105": ["동 대표 남동향"],
+      "106": ["동 대표 남서향"],
+      "107": ["동 대표 남향"],
+      "108": ["동 대표 남향"],
+      "109": ["동 대표 남서향"]
     }
   },
   xi: {
