@@ -20,6 +20,8 @@
   <script src="./location-map.js?v=20261129-bearing"></script>
   <script src="./school-map.js?v=20261129-stairs"></script>
   <script src="./market-data.js?v=20261201-coverage"></script>
+  <script defer src="./listing-tracker-core.js?v=20261231"></script>
+  <script defer src="./listing-tracker-ui.js?v=20261231"></script>
   <style>
     #loc-3d-wrap { isolation: isolate; }
     #loc-dong-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
@@ -124,6 +126,7 @@
           <span>4. 위치·3D지도</span>
         </button>
         <button id="tab-page5" type="button" class="px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 whitespace-nowrap">5. 학군</button>
+        <button id="tab-page6" type="button" class="px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 whitespace-nowrap">6. 매물 변화</button>
       </nav>
 
       <!-- Data Export/Import -->
@@ -819,6 +822,8 @@
       <div id="fav-cards-container" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
 
     </section>
+
+    <section id="page-listing-history" class="hidden space-y-4" aria-label="매물 변화 추이"><p class="p-4 text-sm text-slate-600">매물 변화 이력을 준비 중입니다.</p></section>
 
     <section id="page-school" class="hidden space-y-4" aria-labelledby="school-title">
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -4098,8 +4103,8 @@
 
     function switchPage(page) {
       state.activePage = page;
-      const pages = { unit: "page-unit", location: "page-location", price: "page-price", favorites: "page-favorites", school: "page-school" };
-      const tabs = { unit: "tab-page1", location: "tab-page4", price: "tab-page2", favorites: "tab-page3", school: "tab-page5" };
+      const pages = { unit: "page-unit", location: "page-location", price: "page-price", favorites: "page-favorites", school: "page-school", history: "page-listing-history" };
+      const tabs = { unit: "tab-page1", location: "tab-page4", price: "tab-page2", favorites: "tab-page3", school: "tab-page5", history: "tab-page6" };
 
       Object.keys(pages).forEach(k => {
         const sec = document.getElementById(pages[k]);
@@ -4130,6 +4135,8 @@
         renderPage3();
       } else if (page === "school") {
         renderSchoolPage();
+      } else if (page === "history") {
+        if (window.ListingTrackerUI) window.ListingTrackerUI.open();
       }
     }
 
@@ -4170,6 +4177,7 @@
       document.getElementById("tab-page1").addEventListener("click", () => switchPage("unit"));
       document.getElementById("tab-page4").addEventListener("click", () => switchPage("location"));
       document.getElementById("tab-page5").addEventListener("click", () => switchPage("school"));
+      document.getElementById("tab-page6").addEventListener("click", () => switchPage("history"));
       document.getElementById("tab-page2").addEventListener("click", () => switchPage("price"));
       document.getElementById("tab-page3").addEventListener("click", () => switchPage("favorites"));
 
