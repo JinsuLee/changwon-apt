@@ -44,7 +44,7 @@
 ## 서버 연동
 이 저장소와 Cloudflare Pages 웹앱은 공개되므로 **공개 재배포 권한이 확인된 데이터만** 저장해야 합니다. 현재 원본 사이트는 연결하지 않았습니다.
 
-데이터 제공권을 확보한 경우 제공처가 승인한 API/파일을 위 규격의 JSON으로 변환하는 HTTPS 피드를 준비하고 저장소 Actions secrets에 `APPROVED_LISTINGS_FEED_URL` (선택: `APPROVED_LISTINGS_FEED_TOKEN`)을 등록합니다. 제공 조건에 맞게 운영 주기(현재 기본 6시간)를 설정하십시오. 미설정 시 아무 데이터도 수집/저장하지 않습니다. 직접 공급받은 JSON은 저장소 운영자가 `node scripts/update-listing-history.cjs <snapshot.json>`으로 검증하고, 변경된 `data/listing-history.json`을 커밋할 수도 있습니다. 실패 시 기존 데이터를 유지합니다.
+데이터 제공권을 확보한 경우 제공처가 승인한 API/파일을 위 규격의 JSON으로 변환하는 HTTPS 피드를 준비하고 저장소 Actions secrets에 `APPROVED_LISTINGS_FEED_URL` (선택: `APPROVED_LISTINGS_FEED_TOKEN`)을 등록합니다. 제공 조건에 맞게 운영 주기(현재 기본 매일 오전 8시 KST)를 설정하십시오. 미설정 시 아무 데이터도 수집/저장하지 않습니다. 직접 공급받은 JSON은 저장소 운영자가 `node scripts/update-listing-history.cjs <snapshot.json>`으로 검증하고, 변경된 `data/listing-history.json`을 커밋할 수도 있습니다. 실패 시 기존 데이터를 유지합니다.
 자동 수집·저장 데이터 연결 여부는 매물 변화 탭에서 확인할 수 있습니다.
 
 ## 검증
